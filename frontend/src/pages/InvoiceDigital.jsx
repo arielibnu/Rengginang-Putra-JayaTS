@@ -2,14 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { Printer, ArrowLeft, CheckCircle, Clock, XCircle, FileText } from 'lucide-react';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // Data fallback demo sesuai mockup Figma PPL23_01_Invoice_Digital__HALAMAN_INVOICE
 const DEMO_INVOICE_LOOKUP = {
   'PJ-DEMO-0002': {
     nomor_pesanan: 'PJ-DEMO-0002',
     is_demo: true,
-    pembeli: 'Pelanggan Contoh',
+    pembeli: 'Pelanggan',
     status_pembayaran: 'Dibayar',
     status_pemrosesan: 'Diproses',
     items: [
@@ -17,7 +17,7 @@ const DEMO_INVOICE_LOOKUP = {
       { nama_produk: 'Rengginang Bawang', jumlah_bungkus: 1, subtotal_format: 'Rp28.000' }
     ],
     subtotal_ongkir: 'Dari data order',
-    total_pembayaran: 'Dari backend'
+    total_pembayaran: 'Sesuai tagihan'
   },
   'PJ-DEMO-0001': {
     nomor_pesanan: 'PJ-DEMO-0001',
@@ -92,7 +92,7 @@ export default function InvoiceDigital() {
             : 'Dari data order';
 
           const totalText = d.total_pembayaran_format
-            || (detail.snapshot_total ? formatRibuan(detail.snapshot_total) : (d.total ? formatRibuan(d.total) : 'Dari backend'));
+            || (detail.snapshot_total ? formatRibuan(detail.snapshot_total) : (d.total ? formatRibuan(d.total) : 'Sesuai tagihan'));
 
           if (isMounted) {
             setInvoice({
@@ -138,7 +138,7 @@ export default function InvoiceDigital() {
   const inv = invoice || DEMO_INVOICE_LOOKUP['PJ-DEMO-0002'];
 
   return (
-    <div style={{ backgroundColor: '#FAF8F5', minHeight: '90vh', padding: '2.5rem 1rem 5rem 1rem' }}>
+    <div className="invoice-print-page" style={{ backgroundColor: '#FAF8F5', minHeight: '90vh', padding: '2.5rem 1rem 5rem 1rem' }}>
       <div style={{ maxWidth: '840px', margin: '0 auto' }}>
         
         {/* Tombol Aksi Atas (Kembali & Cetak) */}
@@ -195,6 +195,7 @@ export default function InvoiceDigital() {
 
         {/* JUDUL HALAMAN SESUAI FIGMA FRAME PPL23_01_Invoice_Digital__HALAMAN_INVOICE */}
         <h1
+          className="no-print"
           style={{
             fontSize: '1.75rem',
             fontWeight: 800,
@@ -207,6 +208,7 @@ export default function InvoiceDigital() {
 
         {/* KARTU INVOICE SESUAI DESAIN FIGMA */}
         <div
+          className="invoice-print-card"
           style={{
             backgroundColor: '#FFFFFF',
             borderRadius: '16px',
@@ -217,28 +219,46 @@ export default function InvoiceDigital() {
           }}
         >
           {/* HEADER KARTU INVOICE */}
-          <div style={{ marginBottom: '2rem' }}>
-            <h2
-              style={{
-                fontSize: '1.35rem',
-                fontWeight: 800,
-                color: '#2D231E',
-                margin: '0 0 0.5rem 0',
-                letterSpacing: '0.2px'
-              }}
-            >
-              RENGGINANG PUTRA JAYA — INVOICE
-            </h2>
-            <p
-              style={{
-                fontSize: '0.9rem',
-                color: '#7A6E65',
-                margin: 0
-              }}
-            >
-              Pesanan: <strong>{inv.nomor_pesanan}</strong> |{' '}
-              {inv.is_demo ? 'Contoh data layar' : 'Data transaksi backend'}
-            </p>
+          <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h2
+                style={{
+                  fontSize: '1.35rem',
+                  fontWeight: 800,
+                  color: '#2D231E',
+                  margin: '0 0 0.5rem 0',
+                  letterSpacing: '0.2px'
+                }}
+              >
+                RENGGINANG PUTRA JAYA — INVOICE
+              </h2>
+              <p
+                style={{
+                  fontSize: '0.9rem',
+                  color: '#7A6E65',
+                  margin: 0
+                }}
+              >
+                Pesanan: <strong>{inv.nomor_pesanan}</strong> |{' '}
+                {inv.is_demo ? 'Data transaksi' : 'Data transaksi resmi'}
+              </p>
+            </div>
+            {(String(inv.status_pemrosesan || '').toLowerCase() === 'batal' ||
+              String(inv.status_pemrosesan || '').toLowerCase() === 'dibatalkan' ||
+              String(inv.status_pembayaran || '').toLowerCase() === 'batal') && (
+              <span
+                style={{
+                  backgroundColor: '#FEE2E2',
+                  color: '#B91C1C',
+                  padding: '0.35rem 0.9rem',
+                  borderRadius: '9999px',
+                  fontSize: '0.82rem',
+                  fontWeight: 700
+                }}
+              >
+                Dibatalkan
+              </span>
+            )}
           </div>
 
           {/* TABEL RINCIAN PRODUK & JUMLAH */}
@@ -361,7 +381,7 @@ export default function InvoiceDigital() {
           </Link>
 
           <Link
-            to="/owner/pesanan"
+            to="/cek-pesanan"
             style={{
               color: '#8E7D73',
               fontSize: '0.875rem',
@@ -369,7 +389,7 @@ export default function InvoiceDigital() {
               textDecoration: 'none'
             }}
           >
-            Halaman Pesanan Owner &rarr;
+            Cek Pesanan &rarr;
           </Link>
         </div>
 
@@ -378,11 +398,32 @@ export default function InvoiceDigital() {
       {/* Style Print Mode */}
       <style>{`
         @media print {
-          .no-print {
+          @page {
+            margin: 12mm;
+          }
+          .no-print,
+          .navbar,
+          .footer,
+          nav,
+          footer {
             display: none !important;
           }
+          html,
           body {
             background-color: #FFFFFF !important;
+          }
+          .invoice-print-page {
+            background-color: #FFFFFF !important;
+            padding: 0 !important;
+            min-height: auto !important;
+          }
+          .invoice-print-card {
+            max-width: 420px !important;
+            margin: 0 auto !important;
+            padding: 1.5rem !important;
+            border: 1px dashed #B9A99B !important;
+            border-radius: 8px !important;
+            box-shadow: none !important;
           }
         }
       `}</style>

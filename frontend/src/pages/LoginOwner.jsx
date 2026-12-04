@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/admin.css';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+
 export default function LoginOwner() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -25,7 +27,7 @@ export default function LoginOwner() {
 
     try {
       const response = await fetch(
-        'http://localhost:8080/api/pemilik/masuk',
+        `${API_URL}/api/pemilik/masuk`,
         {
           method: 'POST',
           credentials: 'include',
@@ -56,10 +58,10 @@ export default function LoginOwner() {
       navigate('/admin/dashboard', { replace: true });
 
     } catch (error) {
-      console.warn('Backend tidak aktif, masuk dalam mode preview frontend:', error);
-      localStorage.setItem('ownerAuth', 'true');
-      setPassword('');
-      navigate('/admin/dashboard', { replace: true });
+      console.error('Login gagal:', error);
+      setErrorMessage(
+        'Tidak dapat terhubung ke server. Silakan coba lagi.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -70,7 +72,7 @@ export default function LoginOwner() {
       <div className="login-card">
 
         {/* Logo PJ */}
-        <div className="login-logo">PJ</div>
+        <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
 
         {/* Judul & Subjudul */}
         <h1 className="login-title">

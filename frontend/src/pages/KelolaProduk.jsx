@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Circle,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STORAGE_KEY = 'rengginang_owner_products';
 
 // 4 varian default sesuai mockup resmi (Image 2)
@@ -169,9 +170,9 @@ export default function KelolaProduk() {
         }
       } catch (error) {
         if (error.name !== 'AbortError' && !controller.signal.aborted) {
-          console.warn('Backend offline, masuk mode frontend mandiri:', error.message);
-          setIsAuthorized(true);
-          setAuthErrorMessage('');
+          console.warn('Gagal memeriksa sesi Owner:', error.message);
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -350,9 +351,9 @@ export default function KelolaProduk() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Memeriksa akses Owner</h1>
-          <p className="login-subtitle">Memvalidasi sesi login melalui backend...</p>
+          <p className="login-subtitle">Memuat halaman...</p>
         </div>
       </div>
     );
@@ -363,7 +364,7 @@ export default function KelolaProduk() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Akses belum tersedia</h1>
           <p className="login-subtitle">{authErrorMessage || 'Sesi Owner tidak valid.'}</p>
           <button
@@ -396,72 +397,7 @@ export default function KelolaProduk() {
       )}
 
       {/* Sidebar Kiri Sesuai Figma Mockup (Image 2) */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Brand Logo */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div className="sidebar-item active">
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/biaya')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses logout...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Kanan Sesuai Mockup Gambar 2 */}
       <main className="admin-main">
@@ -584,11 +520,6 @@ export default function KelolaProduk() {
             </table>
           </div>
         </div>
-
-        {/* Catatan Kaki Mockup */}
-        <div className="table-footnote">
-          Harga pada mockup hanya contoh dan perlu disesuaikan dengan data Owner.
-        </div>
       </main>
 
       {/* ================================================================= */}
@@ -620,7 +551,7 @@ export default function KelolaProduk() {
               </div>
             )}
 
-            <form onSubmit={handleSubmitAdd} className="modal-form">
+            <form onSubmit={handleSubmitAdd} className="modal-form" noValidate>
               <div className="form-group">
                 <label className="form-label">Nama Produk / Varian *</label>
                 <input
@@ -631,7 +562,6 @@ export default function KelolaProduk() {
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  required
                 />
               </div>
 
@@ -647,7 +577,6 @@ export default function KelolaProduk() {
                     onChange={(e) =>
                       setFormData({ ...formData, price: e.target.value })
                     }
-                    required
                   />
                 </div>
 
@@ -661,7 +590,6 @@ export default function KelolaProduk() {
                     onChange={(e) =>
                       setFormData({ ...formData, weight: e.target.value })
                     }
-                    required
                   />
                 </div>
               </div>
@@ -803,7 +731,7 @@ export default function KelolaProduk() {
               </div>
             )}
 
-            <form onSubmit={handleSubmitEdit} className="modal-form">
+            <form onSubmit={handleSubmitEdit} className="modal-form" noValidate>
               <div className="form-group">
                 <label className="form-label">Nama Produk / Varian *</label>
                 <input
@@ -813,7 +741,6 @@ export default function KelolaProduk() {
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  required
                 />
               </div>
 
@@ -828,7 +755,6 @@ export default function KelolaProduk() {
                     onChange={(e) =>
                       setFormData({ ...formData, price: e.target.value })
                     }
-                    required
                   />
                 </div>
 
@@ -841,7 +767,6 @@ export default function KelolaProduk() {
                     onChange={(e) =>
                       setFormData({ ...formData, weight: e.target.value })
                     }
-                    required
                   />
                 </div>
               </div>

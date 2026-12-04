@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BrowserRouter,
   Routes,
@@ -18,6 +18,7 @@ import Checkout from './pages/Checkout';
 import KonfirmasiPesanan from './pages/KonfirmasiPesanan';
 // PPL-19: Pembayaran QRIS dan Virtual Account (Sandbox)
 import Pembayaran from './pages/Pembayaran';
+import CekPesanan from './pages/CekPesanan';
 import ContactModal from './components/ContactModal';
 import LoginInfoModal from './components/LoginInfoModal';
 
@@ -75,6 +76,71 @@ function AppContent() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
 
   const location = useLocation();
+
+  // Animasi masuk & scroll-reveal untuk elemen di seluruh halaman
+  useEffect(() => {
+    const selectors = [
+      '.flavor-header-row',
+      '.flavor-product-card',
+      '.why-banner-card',
+      '.why-point-item',
+      '.footer-inner',
+      '.admin-breadcrumb',
+      '.admin-header',
+      '.product-page-header',
+      '.metric-card',
+      '.admin-chart-card',
+      '.stock-summary-card',
+      '.stock-table-card',
+      '.stock-success-card',
+      '.stock-alert-card',
+      '.product-card-vertical',
+      '.order-info-card',
+      '.order-status-banner',
+      '.stock-warning-banner',
+      '.login-card'
+    ].join(', ');
+
+    let observer = null;
+
+    const timer = setTimeout(() => {
+      const elements = Array.from(document.querySelectorAll(selectors));
+      if (elements.length === 0) return;
+
+      elements.forEach((el, idx) => {
+        el.classList.add('scroll-reveal');
+        el.classList.remove('is-visible');
+        const delay = (idx % 4) * 70;
+        el.style.setProperty('--reveal-delay', `${delay}ms`);
+      });
+
+      observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.06, rootMargin: '0px 0px -20px 0px' }
+      );
+
+      elements.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.95) {
+          requestAnimationFrame(() => el.classList.add('is-visible'));
+        } else {
+          observer.observe(el);
+        }
+      });
+    }, 40);
+
+    return () => {
+      clearTimeout(timer);
+      if (observer) observer.disconnect();
+    };
+  }, [location.pathname]);
 
   // Area Owner tetap menggunakan layout sendiri.
   const isOwnerPage =
@@ -452,6 +518,12 @@ function AppContent() {
         <Route
           path="/pesanan/invoice/:id"
           element={<InvoiceDigital />}
+        />
+
+        {/* Cek Status Pesanan & Pengiriman */}
+        <Route
+          path="/cek-pesanan"
+          element={<CekPesanan />}
         />
 
         {/* Login pelanggan PPL-02 */}

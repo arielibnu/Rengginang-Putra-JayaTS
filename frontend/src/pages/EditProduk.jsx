@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Circle, Square, LayoutList, Diamond, CheckCircle, AlertCircle } from 'lucide-react';
+import { Upload, CheckCircle, AlertCircle } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STORAGE_KEY = 'rengginang_owner_products';
 
 const DEFAULT_PRODUCTS = [
@@ -12,8 +13,8 @@ const DEFAULT_PRODUCTS = [
     name: 'Rengginang Udang',
     variant: 'Udang',
     subtitle: 'Varian Udang • Foto asli',
-    price: 18000,
-    priceDisplay: '18000 • demo',
+    price: 28000,
+    priceDisplay: '28000',
     priceFormatted: 'Rp28.000',
     weight: '450',
     weightFormatted: '450 gr',
@@ -106,12 +107,35 @@ export default function EditProduk() {
     targetProduct.weight ? targetProduct.weight.replace(/[^0-9]/g, '') : '450'
   );
   const [price, setPrice] = useState(
-    targetProduct.priceDisplay || (targetProduct.id === 'udang' ? '18000 • demo' : '28000')
+    String(targetProduct.price || targetProduct.priceDisplay || '28000').replace(/[^0-9]/g, '') || '28000'
   );
   const [status, setStatus] = useState(targetProduct.status || 'Aktif');
   const [description, setDescription] = useState(
     targetProduct.description || 'Rengginang tradisional rasa udang'
   );
+  const [image, setImage] = useState(
+    targetProduct.image || '/images/products/rengginang-udang.jpg'
+  );
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setNotification({ type: 'error', message: 'File harus berupa gambar (JPG, PNG, WEBP).' });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setNotification({ type: 'error', message: 'Ukuran foto maksimal 2 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        setImage(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [notification, setNotification] = useState(null);
 
@@ -146,12 +170,8 @@ export default function EditProduk() {
         }
       } catch (error) {
         if (error.name !== 'AbortError' && !controller.signal.aborted) {
-          // Dev mode fallback
-          if (localStorage.getItem('ownerAuth') === 'true') {
-            setIsAuthorized(true);
-          } else {
-            setIsAuthorized(true); // Izinkan tampil untuk evaluasi frontend
-          }
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -184,11 +204,27 @@ export default function EditProduk() {
     }
   };
 
-  // Simpan Perubahan Produk (PPL-03 AC 1 & 3)
+  // Simpan Perubahan Produk
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const cleanNumericPrice = parseInt(price.replace(/[^0-9]/g, ''), 10) || 28000;
+    if (!name.trim()) {
+      setNotification({ type: 'error', message: 'Nama produk wajib diisi.' });
+      return;
+    }
+
+    const parsedWeight = parseInt(String(weight).replace(/[^0-9]/g, ''), 10);
+    if (!String(weight).trim() || isNaN(parsedWeight) || parsedWeight <= 0) {
+      setNotification({ type: 'error', message: 'Berat produk harus lebih dari 0 gram.' });
+      return;
+    }
+
+    const cleanNumericPrice = parseInt(String(price).replace(/[^0-9]/g, ''), 10);
+    if (!String(price).trim() || isNaN(cleanNumericPrice) || cleanNumericPrice <= 0) {
+      setNotification({ type: 'error', message: 'Harga jual harus lebih dari Rp0.' });
+      return;
+    }
+
     const formattedPrice = 'Rp' + cleanNumericPrice.toLocaleString('id-ID');
 
     const updatedList = products.map((item) => {
@@ -202,6 +238,7 @@ export default function EditProduk() {
           priceDisplay: price.trim(),
           priceFormatted: formattedPrice,
           status: status,
+          image: image,
           description: description.trim()
         };
       }
@@ -235,7 +272,7 @@ export default function EditProduk() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Memuat form edit</h1>
           <p className="login-subtitle">Memvalidasi akses Owner...</p>
         </div>
@@ -258,75 +295,7 @@ export default function EditProduk() {
       )}
 
       {/* Sidebar Kiri Sesuai Gambar Mockup */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Brand Logo */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses logout...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Kanan (Sesuai Gambar Mockup Terbaru) */}
       <main className="admin-main">
@@ -354,7 +323,7 @@ export default function EditProduk() {
             </p>
 
             {/* Formulir Edit Produk Sesuai Mockup */}
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} noValidate>
               <div className="edit-form-grid">
                 {/* Kolom 1: Nama produk */}
                 <div className="edit-form-group">
@@ -364,7 +333,6 @@ export default function EditProduk() {
                     className="edit-form-input"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    required
                   />
                 </div>
 
@@ -376,7 +344,6 @@ export default function EditProduk() {
                     className="edit-form-input"
                     value={weight}
                     onChange={(e) => setWeight(e.target.value)}
-                    required
                   />
                 </div>
 
@@ -388,7 +355,6 @@ export default function EditProduk() {
                     className="edit-form-input"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    required
                   />
                 </div>
 
@@ -416,6 +382,57 @@ export default function EditProduk() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                   />
+                </div>
+              </div>
+
+              {/* Baris Penuh: Foto Produk */}
+              <div className="edit-form-full" style={{ marginTop: '0.5rem' }}>
+                <div className="edit-form-group">
+                  <label className="edit-form-label">Foto produk</label>
+                  <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.25rem' }}>
+                    <img
+                      src={image}
+                      alt={name || 'Preview produk'}
+                      style={{
+                        width: '88px',
+                        height: '88px',
+                        objectFit: 'cover',
+                        borderRadius: '12px',
+                        border: '1px solid #E5DCD2',
+                        backgroundColor: '#FAF6EF'
+                      }}
+                    />
+                    <div style={{ flex: 1, minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                      <div className="photo-selection-grid">
+                        {[
+                          { label: 'Udang', src: '/images/products/rengginang-udang.jpg' },
+                          { label: 'Bawang', src: '/images/products/rengginang-bawang.jpg' },
+                          { label: 'Cumi', src: '/images/products/rengginang-cumi.jpg' },
+                          { label: 'Terasi', src: '/images/products/rengginang-terasi.jpg' }
+                        ].map((opt) => (
+                          <button
+                            key={opt.label}
+                            type="button"
+                            className={`photo-option-btn ${image === opt.src ? 'selected' : ''}`}
+                            onClick={() => setImage(opt.src)}
+                          >
+                            <img src={opt.src} alt={opt.label} />
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <label className="upload-file-label" style={{ width: 'fit-content' }}>
+                        <Upload size={15} />
+                        <span>Unggah foto baru dari perangkat</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                    </div>
+                  </div>
                 </div>
               </div>
 

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/home.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export default function AkunPelanggan() {
   const navigate = useNavigate();
@@ -46,7 +46,7 @@ export default function AkunPelanggan() {
       } catch (err) {
         if (err.name !== 'AbortError' && !controller.signal.aborted) {
           setError(
-            'Tidak dapat memeriksa sesi pelanggan. Periksa koneksi backend.'
+            'Tidak dapat memeriksa sesi akun. Silakan coba lagi.'
           );
         }
       } finally {
@@ -168,10 +168,10 @@ export default function AkunPelanggan() {
               <span>LOGIN BERHASIL</span>
             </div>
 
-            <h1 className="auth-title">Akun Saya</h1>
+            <h1 className="auth-title">Halo, {user.nama}</h1>
 
             <p className="auth-subtitle">
-              Kamu sudah masuk sebagai pelanggan.
+              Masuk dengan akun {user.email}.
             </p>
 
             {error && (
@@ -214,6 +214,19 @@ export default function AkunPelanggan() {
               }}
             >
               Lanjut Belanja
+            </Link>
+
+            <Link
+              to="/cek-pesanan"
+              className="btn-akun-secondary"
+              style={{
+                display: 'block',
+                textAlign: 'center',
+                textDecoration: 'none',
+                marginBottom: '0.65rem'
+              }}
+            >
+              Cek Pesanan & Pengiriman
             </Link>
 
             <button

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/home.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export default function DaftarPelanggan() {
   const navigate = useNavigate();
@@ -31,6 +31,11 @@ export default function DaftarPelanggan() {
 
     if (password !== konfirmasiPassword) {
       setError('Konfirmasi password tidak cocok.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Format email tidak valid.');
       return;
     }
 
@@ -129,6 +134,7 @@ export default function DaftarPelanggan() {
             <form
               onSubmit={handleDaftar}
               className="auth-form"
+              noValidate
             >
               <div className="auth-field">
                 <label className="auth-label">
@@ -143,7 +149,6 @@ export default function DaftarPelanggan() {
                   onChange={(e) => setNama(e.target.value)}
                   autoComplete="name"
                   maxLength={150}
-                  required
                 />
               </div>
 
@@ -160,7 +165,6 @@ export default function DaftarPelanggan() {
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
                   maxLength={191}
-                  required
                 />
               </div>
 
@@ -176,8 +180,6 @@ export default function DaftarPelanggan() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="new-password"
-                  minLength={8}
-                  required
                 />
               </div>
 
@@ -193,7 +195,6 @@ export default function DaftarPelanggan() {
                   value={konfirmasiPassword}
                   onChange={(e) => setKonfirmasiPassword(e.target.value)}
                   autoComplete="new-password"
-                  required
                 />
               </div>
 

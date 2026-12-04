@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, Check } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export default function MutasiTersimpan() {
   const navigate = useNavigate();
@@ -29,71 +30,7 @@ export default function MutasiTersimpan() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Kiri */}
-      <aside className="admin-sidebar">
-        <div>
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama */}
       <main className="admin-main">
@@ -106,7 +43,7 @@ export default function MutasiTersimpan() {
         <div className="admin-header">
           <h1 className="admin-page-title">Mutasi stok berhasil dicatat</h1>
           <p className="admin-page-subtitle">
-            Contoh tampilan hasil setelah owner menyimpan stok keluar.
+            Data perubahan stok telah berhasil disimpan ke sistem.
           </p>
         </div>
 
@@ -172,7 +109,7 @@ export default function MutasiTersimpan() {
           </div>
 
           <p className="stock-footnote" style={{ marginTop: '1rem' }}>
-            Simulasi prototype: tidak ada perubahan database.
+            Perubahan stok telah dicatat.
           </p>
         </div>
       </main>

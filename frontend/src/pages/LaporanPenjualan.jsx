@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Package,
@@ -37,20 +38,21 @@ export default function LaporanPenjualan() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Filter Periode Sesuai Mockup Figma PPL25_01_Laporan_Penjualan__TAB
-  const [bulanTerpilih, setBulanTerpilih] = useState('November');
-  const [tahunTerpilih, setTahunTerpilih] = useState('2026');
+  // Filter Periode (default mengikuti bulan dan tahun saat ini)
+  const [bulanTerpilih, setBulanTerpilih] = useState(() => DAFTAR_BULAN[new Date().getMonth()] || 'Desember');
+  const [tahunTerpilih, setTahunTerpilih] = useState(() => String(new Date().getFullYear()));
 
   // State Data 3 Kartu Ringkasan Penjualan Sesuai Figma PPL25_01:
   // 1. Penjualan offline nyata
   // 2. Simulasi online
   // 3. Pesanan batal
   const [penjualanOfflineNyata, setPenjualanOfflineNyata] = useState(null);
+  const [totalOmzetRiil, setTotalOmzetRiil] = useState(null);
   const [simulasiOnline, setSimulasiOnline] = useState(null);
   const [pesananBatal, setPesananBatal] = useState(null);
 
   // Status Laporan & Keterangan Sumber Data Sesuai Figma
-  const [statusTransaksiValid, setStatusTransaksiValid] = useState('Mengikuti backend');
+  const [statusTransaksiValid, setStatusTransaksiValid] = useState('Terverifikasi');
   const [statusSandbox, setStatusSandbox] = useState('Tidak dihitung sebagai kas nyata');
   const [statusDataBelumLengkap, setStatusDataBelumLengkap] = useState('Ditandai dan dijelaskan');
 
@@ -76,7 +78,8 @@ export default function LaporanPenjualan() {
         setIsAuthorized(true);
       } catch (err) {
         if (err.name !== 'AbortError') {
-          setIsAuthorized(true);
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       }
     };
@@ -97,7 +100,9 @@ export default function LaporanPenjualan() {
         { credentials: 'include' }
       );
 
-      if (res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        setErrorMessage('Sesi login Owner sudah berakhir. Silakan login ulang sebagai Owner.');
+      } else if (res.ok) {
         const json = await res.json();
         const data = json.data || {};
 
@@ -106,6 +111,11 @@ export default function LaporanPenjualan() {
           typeof data.penjualan_offline_nyata === 'number'
             ? `Rp${data.penjualan_offline_nyata.toLocaleString('id-ID')}`
             : (data.penjualan_offline_nyata ?? null)
+        );
+        setTotalOmzetRiil(
+          typeof data.total_omzet_riil === 'number'
+            ? `Rp${data.total_omzet_riil.toLocaleString('id-ID')}`
+            : (data.total_omzet_riil ?? null)
         );
         setSimulasiOnline(
           typeof data.simulasi_online === 'number'
@@ -118,8 +128,8 @@ export default function LaporanPenjualan() {
             : (data.pesanan_batal ?? null)
         );
 
-        setStatusTransaksiValid('Mengikuti backend');
-        setStatusSandbox('Tidak dihitung sebagai kas nyata');
+        setStatusTransaksiValid('Terverifikasi');
+        setStatusSandbox('Dihitung sebagai omzet saat lunas');
         setStatusDataBelumLengkap('Ditandai dan dijelaskan');
         setIsLoading(false);
         return;
@@ -131,18 +141,19 @@ export default function LaporanPenjualan() {
     // Jika API belum tersedia atau terjadi error, tampilkan kondisi menunggu data riil persis desain Figma
     // JANGAN membuat data angka dummy atau data sandbox sebagai penjualan nyata!
     setPenjualanOfflineNyata(null);
+    setTotalOmzetRiil(null);
     setSimulasiOnline(null);
     setPesananBatal(null);
-    setStatusTransaksiValid('Mengikuti backend');
+    setStatusTransaksiValid('Terverifikasi');
     setStatusSandbox('Tidak dihitung sebagai kas nyata');
     setStatusDataBelumLengkap('Ditandai dan dijelaskan');
     setIsLoading(false);
   };
 
-  // Muat data saat halaman pertama kali dibuka
+  // Muat data saat halaman pertama kali dibuka maupun saat filter bulan/tahun berubah
   useEffect(() => {
     muatLaporanPenjualan(bulanTerpilih, tahunTerpilih);
-  }, []);
+  }, [bulanTerpilih, tahunTerpilih]);
 
   // Handler tombol "Terapkan"
   const handleTerapkan = (e) => {
@@ -172,102 +183,7 @@ export default function LaporanPenjualan() {
   return (
     <div className="admin-layout">
       {/* SIDEBAR OWNER SESUAI FIGMA */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Logo Brand Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-title">PUTRA JAYA</div>
-              <div className="sidebar-subtitle">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Navigasi Menu Dashboard Owner */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin')}
-              >
-                <Package size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Layers size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <Package size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/pengeluaran')}
-              >
-                <DollarSign size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/pesanan')}
-              >
-                <ShoppingBag size={16} />
-                <span>Pesanan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/penjualan-offline')}
-              >
-                <TrendingDown size={16} />
-                <span>Penjualan Offline</span>
-              </div>
-            </li>
-            <li>
-              {/* Menu Laporan Aktif Sesuai Frame Figma PPL25_01 */}
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/laporan/penjualan')}
-              >
-                <FileText size={16} />
-                <span>Laporan</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* KONTEN UTAMA: LAPORAN PENJUALAN */}
       <main className="admin-main">
@@ -372,7 +288,7 @@ export default function LaporanPenjualan() {
         <div style={{ marginBottom: '2rem' }}>
           <h1 className="admin-page-title">Laporan Penjualan</h1>
           <p className="admin-page-subtitle">
-            Tampilkan data berdasarkan bulan dan tahun. Simulasi dipisahkan dari transaksi nyata.
+            Menampilkan rekap transaksi resmi berdasarkan bulan dan tahun.
           </p>
         </div>
 
@@ -556,7 +472,7 @@ export default function LaporanPenjualan() {
             }}
           >
             <div style={{ fontSize: '0.925rem', color: '#554A43', marginBottom: '1.25rem' }}>
-              Penjualan offline nyata
+              Total Omzet Penjualan
             </div>
             <div
               style={{
@@ -567,14 +483,14 @@ export default function LaporanPenjualan() {
                 lineHeight: 1
               }}
             >
-              {penjualanOfflineNyata !== null ? penjualanOfflineNyata : '—'}
+              {totalOmzetRiil !== null ? totalOmzetRiil : '—'}
             </div>
             <div style={{ fontSize: '0.85rem', color: '#7A6E65' }}>
-              {penjualanOfflineNyata !== null ? 'Total kas masuk dari kasir toko' : 'Menunggu data riil'}
+              {totalOmzetRiil !== null ? `Kasir offline (${penjualanOfflineNyata || 'Rp0'}) + online lunas` : 'Menunggu data riil'}
             </div>
           </div>
 
-          {/* Kartu 2: Simulasi online */}
+          {/* Kartu 2: Penjualan Online (Lunas) */}
           <div
             style={{
               backgroundColor: '#FFFFFF',
@@ -585,7 +501,7 @@ export default function LaporanPenjualan() {
             }}
           >
             <div style={{ fontSize: '0.925rem', color: '#554A43', marginBottom: '1.25rem' }}>
-              Simulasi online
+              Penjualan Online (Lunas)
             </div>
             <div
               style={{
@@ -599,7 +515,7 @@ export default function LaporanPenjualan() {
               {simulasiOnline !== null ? simulasiOnline : '—'}
             </div>
             <div style={{ fontSize: '0.85rem', color: '#7A6E65' }}>
-              {simulasiOnline !== null ? 'Transaksi sandbox (terpisah dari kas nyata)' : 'Menunggu data riil'}
+              {simulasiOnline !== null ? 'Pesanan online dibayar & tidak dibatalkan' : 'Menunggu data riil'}
             </div>
           </div>
 
@@ -631,106 +547,6 @@ export default function LaporanPenjualan() {
               {pesananBatal !== null ? 'Dikecualikan dari total penjualan' : 'Menunggu data riil'}
             </div>
           </div>
-        </div>
-
-        {/* TABEL REKAP BULANAN SESUAI FIGMA */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #7A6E65',
-            borderRadius: '16px',
-            padding: '2rem',
-            marginBottom: '1.5rem',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.02)'
-          }}
-        >
-          <h2
-            style={{
-              fontSize: '1.25rem',
-              fontWeight: 800,
-              color: '#2D231E',
-              marginBottom: '1.5rem'
-            }}
-          >
-            Rekap bulanan
-          </h2>
-
-          {/* Tabel Sumber Data & Status */}
-          <div style={{ width: '100%' }}>
-            {/* Header Kolom */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                paddingBottom: '0.85rem',
-                borderBottom: '1px solid #EFE8DF',
-                fontSize: '0.95rem',
-                fontWeight: 700,
-                color: '#2D231E'
-              }}
-            >
-              <span>Sumber data</span>
-              <span>Status</span>
-            </div>
-
-            {/* Baris 1: Transaksi valid */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                borderBottom: '1px solid #F6F1EA',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Transaksi valid</span>
-              <span style={{ color: '#554A43' }}>{statusTransaksiValid}</span>
-            </div>
-
-            {/* Baris 2: Sandbox */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                borderBottom: '1px solid #F6F1EA',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Sandbox</span>
-              <span style={{ color: '#554A43' }}>{statusSandbox}</span>
-            </div>
-
-            {/* Baris 3: Data belum lengkap */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Data belum lengkap</span>
-              <span style={{ color: '#554A43' }}>{statusDataBelumLengkap}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* CATATAN FOOTNOTE MERAH SESUAI FIGMA */}
-        <div
-          style={{
-            fontSize: '0.875rem',
-            color: '#B91C1C',
-            marginBottom: '1.5rem'
-          }}
-        >
-          Tidak ada angka laporan yang dibuat-buat dalam desain ini.
         </div>
 
       </main>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export default function KonfirmasiPesanan() {
   const location = useLocation();
@@ -11,6 +11,7 @@ export default function KonfirmasiPesanan() {
   const [pesanan, setPesanan] = useState(null);
   const [nomorPesanan, setNomorPesanan] = useState('');
   const [statusPesanan, setStatusPesanan] = useState('menunggu_pembayaran');
+  const [statusPemrosesan, setStatusPemrosesan] = useState('');
   const [statusLabel, setStatusLabel] = useState('Menunggu pembayaran');
   const [loading, setLoading] = useState(true);
   const [isDemo, setIsDemo] = useState(false);
@@ -26,6 +27,7 @@ export default function KonfirmasiPesanan() {
       setPesanan(stateOrder);
       setNomorPesanan(stateOrder.nomor_pesanan);
       setStatusPesanan(stateOrder.status_pesanan || 'menunggu_pembayaran');
+      setStatusPemrosesan(stateOrder.status_pemrosesan || '');
       setStatusLabel(stateOrder.status_pesanan_label || 'Menunggu pembayaran');
       setIsDemo(false);
       setLoading(false);
@@ -47,6 +49,7 @@ export default function KonfirmasiPesanan() {
             setPesanan(json.data);
             setNomorPesanan(json.data.nomor_pesanan);
             setStatusPesanan(json.data.status_pesanan || 'menunggu_pembayaran');
+            setStatusPemrosesan(json.data.status_pemrosesan || '');
             setStatusLabel(json.data.status_pesanan_label || 'Menunggu pembayaran');
             setIsDemo(json.data.nomor_pesanan === 'PJ-DEMO-0001');
           } else {
@@ -71,6 +74,15 @@ export default function KonfirmasiPesanan() {
   const handleLihatStatus = () => {
     setTampilkanDetail(!tampilkanDetail);
   };
+
+  const isBatal =
+    String(statusPemrosesan || '').toLowerCase() === 'batal' ||
+    String(statusPemrosesan || '').toLowerCase() === 'dibatalkan' ||
+    String(statusPesanan || '').toLowerCase() === 'batal' ||
+    String(statusPesanan || '').toLowerCase() === 'dibatalkan';
+  const isSudahBayar =
+    !isBatal &&
+    ['dibayar', 'lunas', 'selesai', 'settlement'].includes(String(statusPesanan || '').toLowerCase());
 
   return (
     <div style={{ backgroundColor: '#FAF8F5', minHeight: '85vh', paddingBottom: '6rem' }}>
@@ -106,12 +118,12 @@ export default function KonfirmasiPesanan() {
             textAlign: 'center'
           }}
         >
-          {/* BADGE HIJAU: Menunggu pembayaran */}
+          {/* BADGE STATUS */}
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
             <span
               style={{
-                backgroundColor: '#EAF5EE',
-                color: '#15803D',
+                backgroundColor: isBatal ? '#FEE2E2' : '#EAF5EE',
+                color: isBatal ? '#B91C1C' : '#15803D',
                 padding: '0.35rem 1.15rem',
                 borderRadius: '9999px',
                 fontSize: '0.85rem',
@@ -121,11 +133,11 @@ export default function KonfirmasiPesanan() {
                 gap: '0.35rem'
               }}
             >
-              {statusLabel}
+              {isBatal ? 'Dibatalkan' : statusLabel}
             </span>
           </div>
 
-          {/* JUDUL DALAM KARTU: Pesanan berhasil dibuat */}
+          {/* JUDUL DALAM KARTU */}
           <h2
             style={{
               fontSize: '1.65rem',
@@ -134,10 +146,12 @@ export default function KonfirmasiPesanan() {
               margin: '0 0 0.85rem 0'
             }}
           >
-            Pesanan berhasil dibuat
+            {isBatal
+              ? 'Pesanan telah dibatalkan'
+              : (isSudahBayar ? 'Pembayaran berhasil dikonfirmasi' : 'Pesanan berhasil dibuat')}
           </h2>
 
-          {/* KETERANGAN: Nomor order dibuat unik dan reservasi stok ditangani backend. */}
+          {/* KETERANGAN */}
           <p
             style={{
               fontSize: '0.925rem',
@@ -146,7 +160,9 @@ export default function KonfirmasiPesanan() {
               margin: '0 0 1.75rem 0'
             }}
           >
-            Nomor order dibuat unik dan reservasi stok ditangani backend.
+            {isBatal
+              ? 'Pesanan ini telah dibatalkan dan tidak dapat dilanjutkan untuk pembayaran.'
+              : 'Nomor order dibuat unik dan reservasi stok ditangani backend.'}
           </p>
 
           {/* NOMOR PESANAN ASLI / CONTOH */}
@@ -166,47 +182,46 @@ export default function KonfirmasiPesanan() {
             )}
           </div>
 
-          {/* CATATAN / SUB-TEKS MERAH SESUAI FIGMA */}
-          <div
-            style={{
-              fontSize: '0.8rem',
-              color: '#B91C1C',
-              marginBottom: '2.5rem'
-            }}
-          >
-            {isDemo ? (
-              'Ini adalah contoh layar, bukan transaksi nyata.'
-            ) : (
-              'Stok telah berhasil direservasi oleh backend selama 24 jam.'
-            )}
-          </div>
-
-          {/* TOMBOL PEMBAYARAN PPL-19 & LIHAT STATUS */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
-            <button
-              type="button"
-              onClick={() => navigate(`/pembayaran?nomor_pesanan=${encodeURIComponent(nomorPesanan || 'PJ-DEMO-0001')}`, {
-                state: { pesananData: pesanan }
-              })}
+          {!isBatal && !isSudahBayar && (
+            <div
               style={{
-                backgroundColor: '#43281C',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '10px',
-                padding: '0.95rem 2.5rem',
-                fontSize: '0.95rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                transition: 'background-color 0.2s',
-                width: '100%',
-                maxWidth: '320px',
-                boxShadow: '0 4px 12px rgba(67, 40, 28, 0.15)'
+                fontSize: '0.8rem',
+                color: '#8E7D73',
+                marginBottom: '2.5rem'
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#5A3726')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#43281C')}
             >
-              Bayar Sekarang (PPL-19)
-            </button>
+              Stok telah berhasil direservasi selama 24 jam.
+            </div>
+          )}
+
+          {/* TOMBOL PEMBAYARAN & LIHAT STATUS */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem', marginTop: isBatal || isSudahBayar ? '1.75rem' : 0 }}>
+            {!isBatal && !isSudahBayar && (
+              <button
+                type="button"
+                onClick={() => navigate(`/pembayaran?nomor_pesanan=${encodeURIComponent(nomorPesanan || 'PJ-DEMO-0001')}`, {
+                  state: { pesananData: pesanan }
+                })}
+                style={{
+                  backgroundColor: '#43281C',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '0.95rem 2.5rem',
+                  fontSize: '0.95rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s',
+                  width: '100%',
+                  maxWidth: '320px',
+                  boxShadow: '0 4px 12px rgba(67, 40, 28, 0.15)'
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#5A3726')}
+                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#43281C')}
+              >
+                Bayar Sekarang
+              </button>
+            )}
 
             <button
               type="button"

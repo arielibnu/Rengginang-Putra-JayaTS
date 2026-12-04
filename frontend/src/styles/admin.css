@@ -28,10 +28,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
-  background-color: #43281C;
-  color: #FFFFFF;
+  width: 56px;
+  height: 56px;
+  background-color: transparent;
   border-radius: 14px;
   font-size: 1.25rem;
   font-weight: 800;
@@ -172,16 +171,14 @@
 }
 
 .sidebar-logo {
-  width: 36px;
-  height: 36px;
-  background-color: #43281C;
-  color: #FFFFFF;
+  width: 40px;
+  height: 40px;
+  background-color: transparent;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 0.9rem;
+  flex-shrink: 0;
 }
 
 .sidebar-brand-name {
@@ -423,16 +420,102 @@
   color: #2D6A4F;
 }
 
+/* Mobile Top Bar & Drawer Controls (tersembunyi di desktop) */
+.admin-mobile-topbar,
+.admin-sidebar-backdrop,
+.sidebar-close-btn {
+  display: none;
+}
+
 /* Responsive */
 @media (max-width: 992px) {
   .admin-layout {
     flex-direction: column;
   }
 
-  .admin-sidebar {
-    width: 100%;
-    border-right: none;
+  .admin-mobile-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    background-color: #FAF6EF;
     border-bottom: 1px solid #EFE8DF;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+  }
+
+  .admin-mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.85rem;
+    background-color: #FFFFFF;
+    border: 1px solid #E5DCD2;
+    border-radius: 10px;
+    color: #43281C;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .admin-mobile-badge {
+    background-color: #FDE68A;
+    color: #78350F;
+    padding: 0.1rem 0.45rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+
+  .admin-mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #43281C;
+  }
+
+  .admin-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(45, 35, 30, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 1190;
+  }
+
+  .admin-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 270px;
+    max-width: 82vw;
+    z-index: 1200;
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    border-right: 1px solid #EFE8DF;
+  }
+
+  .admin-sidebar.is-open {
+    transform: translateX(0);
+    box-shadow: 8px 0 28px rgba(45, 35, 30, 0.2);
+  }
+
+  .sidebar-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid #E5DCD2;
+    background-color: #FFFFFF;
+    color: #43281C;
+    cursor: pointer;
   }
 
   .metrics-row {
@@ -1751,13 +1834,10 @@
 }
 
 .modal-pj-badge {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
-  background-color: #FAF5EE;
-  color: #43281C;
-  font-weight: 800;
-  font-size: 0.95rem;
+  background-color: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2553,4 +2633,68 @@
 
 .btn-ubah-status:hover {
   background-color: #351C0C;
+}
+
+/* ==========================================================================
+   TRANSISI & INTERAKSI HALUS DASHBOARD ADMIN
+   ========================================================================== */
+.metric-card,
+.admin-chart-card,
+.stock-summary-card,
+.stock-table-card,
+.product-card-vertical {
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease;
+}
+
+.metric-card:hover,
+.admin-chart-card:hover,
+.product-card-vertical:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(67, 40, 28, 0.08) !important;
+}
+
+.sidebar-item {
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-item:hover {
+  transform: translateX(3px);
+}
+
+/* ==========================================================================
+   RESPONSIVE ADMIN TAMBAHAN (Mobile & Tablet)
+   ========================================================================== */
+.stock-table-card,
+.admin-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-selection-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .admin-main {
+    padding: 1rem;
+  }
+
+  .product-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .photo-selection-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

@@ -1,12 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, AlertCircle, ArrowLeft, Store, Truck } from 'lucide-react';
+import { saveOrderToHistory } from '../utils/orderHistory';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // Master data wilayah Indonesia bertingkat untuk PPL-15
 const MASTER_WILAYAH = {
   'Jawa Timur': {
+    'Kabupaten Sumenep': [
+      'Kecamatan Kota Sumenep',
+      'Kecamatan Kalianget',
+      'Kecamatan Bluto',
+      'Kecamatan Saronggi'
+    ],
     'Kabupaten Jember': [
       'Kecamatan Kaliwates',
       'Kecamatan Sumbersari',
@@ -82,18 +89,111 @@ export default function Checkout() {
   const [notifikasiLayanan, setNotifikasiLayanan] = useState('');
 
   // Data pelanggan dan penerima sesuai Figma PPL-14 & PPL-16
-  const [namaPenerima, setNamaPenerima] = useState('Contoh Pelanggan');
-  const [nomorWhatsApp, setNomorWhatsApp] = useState('081234567890');
+  const [namaPenerima, setNamaPenerima] = useState('');
+  const [nomorWhatsApp, setNomorWhatsApp] = useState('087844538339');
   const [metodePenerimaan, setMetodePenerimaan] = useState('ambil_sendiri');
-  const [alamatDisplay, setAlamatDisplay] = useState('Outlet Situbondo (Ambil Sendiri)');
+  const [alamatDisplay, setAlamatDisplay] = useState('Outlet Sumenep (Ambil Sendiri)');
 
   // Data form alamat (PPL-15)
   const [provinsi, setProvinsi] = useState('Jawa Timur');
-  const [kotaKabupaten, setKotaKabupaten] = useState('Kabupaten Jember');
-  const [kecamatan, setKecamatan] = useState('Kecamatan Kaliwates');
-  const [kodePos, setKodePos] = useState('68131');
-  const [alamatLengkap, setAlamatLengkap] = useState('Jl. Contoh No. 12');
+  const [kotaKabupaten, setKotaKabupaten] = useState('Kabupaten Sumenep');
+  const [kecamatan, setKecamatan] = useState('Kecamatan Kota Sumenep');
+  const [kodePos, setKodePos] = useState('69416');
+  const [alamatLengkap, setAlamatLengkap] = useState('');
   const [formDisentuh, setFormDisentuh] = useState(false);
+
+  // Data wilayah dinamis seluruh Indonesia (emsifa API + fallback MASTER_WILAYAH)
+  const [daftarProvinsiAPI, setDaftarProvinsiAPI] = useState([]);
+  const [daftarKotaAPI, setDaftarKotaAPI] = useState([]);
+  const [daftarKecamatanAPI, setDaftarKecamatanAPI] = useState([]);
+
+  const formatNamaWilayah = (nama) => {
+    if (!nama) return '';
+    return nama
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .replace(/\bDki\b/g, 'DKI')
+      .replace(/\bDi\b/g, 'DI');
+  };
+
+  useEffect(() => {
+    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setDaftarProvinsiAPI(
+            data.map((p) => ({ id: p.id, nama: formatNamaWilayah(p.name) }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!provinsi || daftarProvinsiAPI.length === 0) {
+      setDaftarKotaAPI([]);
+      return;
+    }
+    const found = daftarProvinsiAPI.find(
+      (p) => p.nama.toLowerCase() === provinsi.toLowerCase()
+    );
+    if (!found) {
+      setDaftarKotaAPI([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${found.id}.json`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setDaftarKotaAPI(
+            data.map((k) => ({ id: k.id, nama: formatNamaWilayah(k.name) }))
+          );
+        }
+      })
+      .catch(() => setDaftarKotaAPI([]));
+  }, [provinsi, daftarProvinsiAPI]);
+
+  useEffect(() => {
+    if (!kotaKabupaten || daftarKotaAPI.length === 0) {
+      setDaftarKecamatanAPI([]);
+      return;
+    }
+    const found = daftarKotaAPI.find(
+      (k) => k.nama.toLowerCase() === kotaKabupaten.toLowerCase()
+    );
+    if (!found) {
+      setDaftarKecamatanAPI([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${found.id}.json`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setDaftarKecamatanAPI(
+            data.map((kec) => {
+              const nm = formatNamaWilayah(kec.name);
+              return nm.startsWith('Kecamatan ') ? nm : `Kecamatan ${nm}`;
+            })
+          );
+        }
+      })
+      .catch(() => setDaftarKecamatanAPI([]));
+  }, [kotaKabupaten, daftarKotaAPI]);
+
+  const opsiProvinsi =
+    daftarProvinsiAPI.length > 0
+      ? daftarProvinsiAPI.map((p) => p.nama)
+      : Object.keys(MASTER_WILAYAH);
+
+  const opsiKota =
+    daftarKotaAPI.length > 0
+      ? daftarKotaAPI.map((k) => k.nama)
+      : Object.keys(MASTER_WILAYAH[provinsi] || {});
+
+  const opsiKecamatan =
+    daftarKecamatanAPI.length > 0
+      ? daftarKecamatanAPI
+      : MASTER_WILAYAH[provinsi]?.[kotaKabupaten] || [];
 
   // Rincian produk dinamis dari Keranjang Belanja (PPL-11)
   const [itemsCheckout] = useState(() => {
@@ -141,28 +241,28 @@ export default function Checkout() {
     ];
   });
 
+  const [opsiOngkirAPI, setOpsiOngkirAPI] = useState([]);
   const subtotalProduk = itemsCheckout.reduce((acc, curr) => acc + (curr.subtotal || curr.harga * curr.jumlah), 0);
-  const ongkirNominal = metodePenerimaan === 'ambil_sendiri' ? 0 : (kurirTerpilih === 'jnt' ? 34000 : kurirTerpilih === 'sicepat' ? 38000 : 36000);
+  const totalBeratGram = itemsCheckout.reduce((acc, curr) => acc + (curr.berat_satuan_gram || 450) * (curr.jumlah || 1), 0) || 450;
+  const kurirAktifAPI = opsiOngkirAPI.find((o) => o.id_kurir === kurirTerpilih) || opsiOngkirAPI[0];
+  const ongkirNominal =
+    metodePenerimaan === 'ambil_sendiri'
+      ? 0
+      : (kurirAktifAPI ? kurirAktifAPI.tarif : 0);
   const totalAkhir = subtotalProduk + ongkirNominal;
 
-  // Daftar opsi ekspedisi resmi sesuai Gambar 1 (WBS 1.2.7.1 & 1.2.7.3)
-  const daftarKurir = [
-    {
-      id: 'jne',
-      nama: 'JNE REG',
-      keterangan: 'Estimasi dan harga: mengikuti API pengiriman'
-    },
-    {
-      id: 'jnt',
-      nama: 'J&T Express',
-      keterangan: 'Estimasi dan harga: mengikuti API pengiriman'
-    },
-    {
-      id: 'sicepat',
-      nama: 'SiCepat',
-      keterangan: 'Estimasi dan harga: mengikuti API pengiriman'
-    }
-  ];
+  // Daftar opsi ekspedisi dari respons layanan pengiriman
+  const daftarKurir = opsiOngkirAPI.length > 0
+    ? opsiOngkirAPI.map((o) => ({
+        id: o.id_kurir,
+        nama: o.nama_kurir,
+        keterangan: `${o.tarif_format} • Estimasi ${o.estimasi_hari}`
+      }))
+    : [
+        { id: 'jne', nama: 'JNE REG', keterangan: 'Memuat tarif pengiriman...' },
+        { id: 'grab', nama: 'GrabExpress', keterangan: 'Memuat tarif pengiriman...' },
+        { id: 'sicepat', nama: 'SiCepat', keterangan: 'Memuat tarif pengiriman...' }
+      ];
 
   // Deteksi query URL jika ingin langsung ke tahap tertentu untuk pengetesan
   useEffect(() => {
@@ -291,7 +391,7 @@ export default function Checkout() {
             nama_penerima: namaPenerima,
             nomor_whatsapp: nomorWhatsApp
           },
-          berat_gram: 1350
+          berat_gram: totalBeratGram
         })
       });
 
@@ -304,6 +404,9 @@ export default function Checkout() {
 
       const hasil = await resOngkir.json();
       if (hasil.status === 'sukses') {
+        if (Array.isArray(hasil.data?.opsi_layanan)) {
+          setOpsiOngkirAPI(hasil.data.opsi_layanan);
+        }
         setTahapCheckout('pilihan_ongkir');
         setStatusOngkir('sukses');
       } else {
@@ -333,11 +436,15 @@ export default function Checkout() {
             nama_penerima: namaPenerima,
             nomor_whatsapp: nomorWhatsApp
           },
-          berat_gram: 1350
+          berat_gram: totalBeratGram
         })
       });
 
       if (resOngkir.ok) {
+        const hasil = await resOngkir.json();
+        if (Array.isArray(hasil.data?.opsi_layanan)) {
+          setOpsiOngkirAPI(hasil.data.opsi_layanan);
+        }
         setStatusOngkir('sukses');
       } else {
         setStatusOngkir('error');
@@ -355,7 +462,7 @@ export default function Checkout() {
   // Handler Gambar 1 PPL-16: Tombol Gunakan Layanan (Menyimpan kurir pilihan dan lanjut ke PPL-17)
   const handleGunakanLayanan = async () => {
     const kurir = daftarKurir.find((k) => k.id === kurirTerpilih);
-    const ongkirNominal = kurirTerpilih === 'jnt' ? 34000 : kurirTerpilih === 'sicepat' ? 38000 : 36000;
+    const tarifDipilih = kurirAktifAPI ? kurirAktifAPI.tarif : ongkirNominal;
 
     try {
       await fetch(`${API_URL}/api/kurir/pilih-layanan`, {
@@ -364,8 +471,8 @@ export default function Checkout() {
         body: JSON.stringify({
           id_kurir: kurirTerpilih,
           nama_kurir: kurir?.nama || 'JNE REG',
-          tarif: ongkirNominal,
-          estimasi_hari: kurirTerpilih === 'jnt' ? '1-2 hari' : '2-3 hari',
+          tarif: tarifDipilih,
+          estimasi_hari: kurirAktifAPI?.estimasi_hari || (kurirTerpilih === 'grab' ? '1-3 jam' : '2-3 hari'),
           alamat_tujuan: alamatDisplay,
           nama_penerima: namaPenerima
         })
@@ -379,7 +486,7 @@ export default function Checkout() {
           tipe_checkout: 'guest',
           metode_penerimaan: 'Kirim via Kurir',
           kontak: {
-            nama: namaPenerima || 'Pelanggan Contoh',
+            nama: namaPenerima || 'Pelanggan',
             nomor_whatsapp: nomorWhatsApp && !nomorWhatsApp.includes('x') ? nomorWhatsApp : '081234567890'
           },
           alamat: { alamat_lengkap: alamatLengkap, kota_kabupaten: kotaKabupaten, provinsi },
@@ -388,7 +495,7 @@ export default function Checkout() {
             nama_kurir: kurir?.nama || 'JNE REG',
             kode_layanan: 'REG',
             tarif_ongkir: ongkirNominal,
-            estimasi_hari: kurirTerpilih === 'jnt' ? '1-2 hari' : '2-3 hari',
+            estimasi_hari: kurirAktifAPI?.estimasi_hari || (kurirTerpilih === 'grab' ? '1-3 jam' : '2-3 hari'),
             terverifikasi_api: true
           },
           items: itemsCheckout.map((it, idx) => ({
@@ -425,38 +532,42 @@ export default function Checkout() {
     setErrorOrder('');
 
     const kurir = daftarKurir.find((k) => k.id === kurirTerpilih);
-    const ongkirNominal = metodePenerimaan === 'ambil_sendiri' ? 0 : (kurirTerpilih === 'jnt' ? 34000 : kurirTerpilih === 'sicepat' ? 38000 : 36000);
 
     const payloadPesanan = {
       tipe_checkout: metodePenerimaan === 'ambil_sendiri' ? 'pickup' : 'guest',
       metode_penerimaan: metodePenerimaan === 'ambil_sendiri' ? 'Ambil Sendiri di Toko' : 'Kirim via Kurir',
       token_validasi: tokenValidasi || 'token-terverifikasi-server',
       kontak: {
-        nama_penerima: namaPenerima || 'Contoh Pelanggan',
+        nama_penerima: namaPenerima || 'Pelanggan',
         nomor_whatsapp: nomorWhatsApp && !nomorWhatsApp.includes('x') ? nomorWhatsApp : '081234567890',
-        alamat_lengkap: metodePenerimaan === 'ambil_sendiri' ? 'Outlet Situbondo (Ambil Sendiri)' : (alamatLengkap || 'Jl. Contoh No. 12'),
-        kota_kabupaten: metodePenerimaan === 'ambil_sendiri' ? 'Kabupaten Situbondo' : (kotaKabupaten || 'Kabupaten Jember'),
+        alamat_lengkap: metodePenerimaan === 'ambil_sendiri' ? 'Outlet Sumenep (Ambil Sendiri) • Jl. KH. Sajad, Bangselok' : (alamatLengkap || 'Jl. Contoh No. 12'),
+        kota_kabupaten: metodePenerimaan === 'ambil_sendiri' ? 'Kabupaten Sumenep' : (kotaKabupaten || 'Kabupaten Jember'),
         provinsi: metodePenerimaan === 'ambil_sendiri' ? 'Jawa Timur' : (provinsi || 'Jawa Timur'),
-        kode_pos: metodePenerimaan === 'ambil_sendiri' ? '68312' : (kodePos || '68131')
+        kode_pos: metodePenerimaan === 'ambil_sendiri' ? '69416' : (kodePos || '68131')
       },
       kurir: {
         id_kurir: metodePenerimaan === 'ambil_sendiri' ? 'pickup' : kurirTerpilih,
         nama_kurir: metodePenerimaan === 'ambil_sendiri' ? 'Ambil Sendiri di Toko' : (kurir?.nama || 'JNE REG'),
         kode_layanan: metodePenerimaan === 'ambil_sendiri' ? 'PICKUP' : 'REG',
         tarif_ongkir: ongkirNominal,
-        estimasi_hari: metodePenerimaan === 'ambil_sendiri' ? 'Langsung di Toko' : (kurirTerpilih === 'jnt' ? '1-2 hari' : '2-3 hari'),
+        estimasi_hari: metodePenerimaan === 'ambil_sendiri' ? 'Langsung di Toko' : (kurirAktifAPI?.estimasi_hari || (kurirTerpilih === 'grab' ? '1-3 jam' : '2-3 hari')),
         terverifikasi_api: true
       },
-      items: itemsCheckout.map((it, idx) => ({
-        id_varian: Number(it.id_varian) || (it.id === 'udang' ? 1 : it.id === 'bawang' ? 2 : it.id === 'cumi' ? 3 : it.id === 'terasi' ? 4 : idx + 1),
-        id_produk: String(it.id || `prod-${idx + 1}`),
-        nama_produk: it.nama,
-        nama_varian: it.varian || 'Reguler',
-        jumlah: it.jumlah,
-        harga_satuan_snapshot: it.harga,
-        subtotal_snapshot: it.harga * it.jumlah,
-        berat_satuan_gram: it.berat_satuan_gram || 450
-      }))
+      items: itemsCheckout.map((it, idx) => {
+        const slugKey = String(it.slug || it.id || '').toLowerCase();
+        const slugMap = { udang: 1, bawang: 2, cumi: 3, terasi: 4 };
+        const numericId = Number(it.id_varian) || (Number(it.id) > 0 && Number(it.id) < 1000000 ? Number(it.id) : 0);
+        return {
+          id_varian: numericId || slugMap[slugKey] || idx + 1,
+          id_produk: String(it.slug || it.id || `prod-${idx + 1}`),
+          nama_produk: it.nama,
+          nama_varian: it.varian || 'Reguler',
+          jumlah: it.jumlah,
+          harga_satuan_snapshot: it.harga,
+          subtotal_snapshot: it.harga * it.jumlah,
+          berat_satuan_gram: it.berat_satuan_gram || 450
+        };
+      })
     };
 
     try {
@@ -477,9 +588,11 @@ export default function Checkout() {
       }
 
       if (res.ok && data.nomor_pesanan) {
-        // Bersihkan keranjang belanja setelah order berhasil dibuat
+        // Bersihkan keranjang belanja & simpan ke riwayat pesanan lokal
         try {
           localStorage.setItem('keranjang_belanja', JSON.stringify([]));
+          localStorage.setItem('lastOrderNumber', data.nomor_pesanan);
+          await saveOrderToHistory(data.nomor_pesanan);
           window.dispatchEvent(new Event('storage'));
         } catch {}
 
@@ -496,7 +609,7 @@ export default function Checkout() {
         }, 800);
         return;
       } else {
-        setErrorOrder(data.pesan || 'Gagal memproses pesanan di backend.');
+        setErrorOrder(data.pesan || 'Gagal memproses pesanan. Silakan coba lagi.');
       }
     } catch {
       // Fallback cadangan jika koneksi endpoint baru bermasalah
@@ -518,14 +631,14 @@ export default function Checkout() {
                 status_pesanan: 'menunggu_pembayaran',
                 status_pesanan_label: 'Menunggu pembayaran',
                 total_pembayaran_format: dataFb.total_pembayaran_format || 'Rp120.000',
-                penerima: namaPenerima || 'Pelanggan Contoh'
+                penerima: namaPenerima || 'Pelanggan'
               }
             }
           });
           return;
         }
       } catch {
-        setErrorOrder('Tidak dapat terhubung ke server backend. Periksa koneksi backend Anda.');
+        setErrorOrder('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
       }
     } finally {
       setIsMemprosesOrder(false);
@@ -695,14 +808,7 @@ export default function Checkout() {
         </div>
 
         {/* TATA LETAK 2 KOLOM (KIRI: KARTU UTAMA, KANAN: RINGKASAN PESANAN) */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1.75fr) minmax(320px, 1fr)',
-            gap: '1.75rem',
-            alignItems: 'start'
-          }}
-        >
+        <div className="rpj-grid-sidebar">
           {/* KOLOM KIRI */}
           {tahapCheckout === 'metode_penerimaan' ? (
             /* ==============================================================
@@ -730,7 +836,7 @@ export default function Checkout() {
                   Informasi kontak
                 </h2>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div className="rpj-grid-2">
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#43281C', marginBottom: '0.4rem' }}>
                       Nama penerima
@@ -739,7 +845,7 @@ export default function Checkout() {
                       type="text"
                       value={namaPenerima}
                       onChange={(e) => setNamaPenerima(e.target.value)}
-                      placeholder="Contoh Pelanggan"
+                      placeholder="Masukkan nama penerima"
                       style={{
                         width: '100%',
                         padding: '0.75rem 1rem',
@@ -760,7 +866,7 @@ export default function Checkout() {
                       type="text"
                       value={nomorWhatsApp}
                       onChange={(e) => setNomorWhatsApp(e.target.value)}
-                      placeholder="081234567890"
+                      placeholder="087844538339"
                       style={{
                         width: '100%',
                         padding: '0.75rem 1rem',
@@ -805,7 +911,7 @@ export default function Checkout() {
                   <div
                     onClick={() => {
                       setMetodePenerimaan('ambil_sendiri');
-                      setAlamatDisplay('Outlet Situbondo (Ambil Sendiri)');
+                      setAlamatDisplay('Outlet Sumenep (Ambil Sendiri)');
                     }}
                     style={{
                       border: metodePenerimaan === 'ambil_sendiri' ? '2px solid #43281C' : '1px solid #ECE4D9',
@@ -1290,7 +1396,7 @@ export default function Checkout() {
                       margin: '0 0 1.1rem 0'
                     }}
                   >
-                    Tarif dan estimasi ditampilkan hanya dari respons API.
+                    Pilih layanan pengiriman yang tersedia untuk alamat tujuan Anda.
                   </p>
 
                   {/* DAFTAR KARTU KURIR */}
@@ -1474,7 +1580,7 @@ export default function Checkout() {
                 </h2>
 
                 <form onSubmit={handleLanjutKeOngkir} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div className="rpj-grid-2">
                     {/* PROVINSI */}
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#43281C', marginBottom: '0.4rem' }}>
@@ -1498,7 +1604,7 @@ export default function Checkout() {
                         }}
                       >
                         <option value="">Pilih Provinsi</option>
-                        {Object.keys(MASTER_WILAYAH).map((p) => (
+                        {opsiProvinsi.map((p) => (
                           <option key={p} value={p}>{p}</option>
                         ))}
                       </select>
@@ -1528,15 +1634,14 @@ export default function Checkout() {
                       >
                         <option value="">Pilih Kota/Kabupaten</option>
                         {provinsi &&
-                          MASTER_WILAYAH[provinsi] &&
-                          Object.keys(MASTER_WILAYAH[provinsi]).map((k) => (
+                          opsiKota.map((k) => (
                             <option key={k} value={k}>{k}</option>
                           ))}
                       </select>
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div className="rpj-grid-2">
                     {/* KECAMATAN */}
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#43281C', marginBottom: '0.4rem' }}>
@@ -1559,7 +1664,7 @@ export default function Checkout() {
                         <option value="">Pilih Kecamatan</option>
                         {provinsi &&
                           kotaKabupaten &&
-                          MASTER_WILAYAH[provinsi]?.[kotaKabupaten]?.map((kec) => (
+                          opsiKecamatan.map((kec) => (
                             <option key={kec} value={kec}>{kec}</option>
                           ))}
                       </select>
@@ -1781,15 +1886,13 @@ export default function Checkout() {
               <span style={{ fontWeight: 600, color: metodePenerimaan === 'ambil_sendiri' ? '#166534' : '#43281C' }}>
                 {metodePenerimaan === 'ambil_sendiri'
                   ? 'Rp0'
-                  : tahapCheckout === 'metode_penerimaan'
+                  : (tahapCheckout === 'metode_penerimaan' || tahapCheckout === 'alamat' || !kurirAktifAPI)
                   ? 'Belum dihitung'
-                  : ongkirNominal
-                  ? `Rp${ongkirNominal.toLocaleString('id-ID')}`
-                  : 'Belum dihitung'}
+                  : `Rp${ongkirNominal.toLocaleString('id-ID')}`}
               </span>
             </div>
 
-            {/* BARIS TOTAL SESUAI FIGMA */}
+            {/* BARIS TOTAL */}
             <div
               style={{
                 borderTop: '1px solid #ECE4D9',
@@ -1801,18 +1904,18 @@ export default function Checkout() {
                 <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#43281C' }}>
                   {metodePenerimaan === 'ambil_sendiri'
                     ? 'Total pesanan'
-                    : tahapCheckout === 'metode_penerimaan'
+                    : (tahapCheckout === 'metode_penerimaan' || tahapCheckout === 'alamat' || !kurirAktifAPI)
                     ? 'Total sementara'
                     : 'Total pesanan'}
                 </span>
                 <span style={{ color: '#43281C', fontSize: '1.2rem', fontWeight: 800 }}>
-                  Rp{((metodePenerimaan === 'ambil_sendiri' || tahapCheckout === 'metode_penerimaan') ? subtotalProduk : totalAkhir).toLocaleString('id-ID')}
+                  Rp{((metodePenerimaan === 'ambil_sendiri' || tahapCheckout === 'metode_penerimaan' || tahapCheckout === 'alamat' || !kurirAktifAPI) ? subtotalProduk : totalAkhir).toLocaleString('id-ID')}
                 </span>
               </div>
               <div style={{ fontSize: '0.775rem', color: '#8E7D73', marginTop: '0.35rem' }}>
                 {metodePenerimaan === 'ambil_sendiri'
                   ? 'Tidak ada biaya pengiriman.'
-                  : tahapCheckout === 'metode_penerimaan'
+                  : (tahapCheckout === 'metode_penerimaan' || tahapCheckout === 'alamat' || !kurirAktifAPI)
                   ? 'Belum termasuk ongkos kirim.'
                   : ''}
               </div>
@@ -1825,7 +1928,7 @@ export default function Checkout() {
                   type="button"
                   onClick={() => {
                     if (metodePenerimaan === 'ambil_sendiri') {
-                      setAlamatDisplay('Outlet Situbondo (Ambil Sendiri) • Jl. Raya Situbondo No. 45');
+                      setAlamatDisplay('Outlet Sumenep (Ambil Sendiri) • Jl. KH. Sajad, Bangselok, Sumenep, Jawa Timur');
                       setTahapCheckout('ringkasan_konfirmasi');
                       setStatusValidasi('valid');
                     } else {

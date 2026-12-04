@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, Plus } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STORAGE_KEY = 'rengginang_data_stok';
 
 // Data awal persediaan stok 4 varian sesuai mockup resmi Figma PPL-04 & PPL-05
@@ -48,6 +49,7 @@ const INITIAL_STOCK_DATA = [
 
 export default function DataStok() {
   const navigate = useNavigate();
+  const [modalError, setModalError] = useState('');
 
   // State daftar stok varian
   const [daftarStok, setDaftarStok] = useState(() => {
@@ -144,8 +146,10 @@ export default function DataStok() {
           console.log('Mode fallback data lokal untuk peringatan stok:', eAPI.message);
         }
       } catch (err) {
-        // Jika backend belum aktif, tetap izinkan pratinjau frontend mandiri
-        setIsAuthorized(true);
+        if (err.name !== 'AbortError' && !controller.signal.aborted) {
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
+        }
       } finally {
         setIsChecking(false);
       }
@@ -187,6 +191,7 @@ export default function DataStok() {
     const cumiItem = daftarStok.find((v) => v.id === 'cumi') || daftarStok[0];
     setSelectedVariantId(cumiItem.id);
     setInputMinimum(String(cumiItem.minimum || 15));
+    setModalError('');
     setIsModalOpen(true);
   };
 
@@ -203,8 +208,17 @@ export default function DataStok() {
   // Simpan batas minimum baru ke backend dan state lokal
   const handleSaveMinimum = async (e) => {
     e.preventDefault();
+    setModalError('');
+    if (String(inputMinimum).trim() === '') {
+      setModalError('Batas minimum stok wajib diisi.');
+      return;
+    }
     const parsedMin = parseInt(inputMinimum, 10);
-    const validMin = isNaN(parsedMin) || parsedMin < 0 ? 0 : parsedMin;
+    if (isNaN(parsedMin) || parsedMin < 0) {
+      setModalError('Batas minimum stok harus berupa angka 0 atau lebih.');
+      return;
+    }
+    const validMin = parsedMin;
 
     const target = daftarStok.find((item) => item.id === selectedVariantId);
     const dbId = target?.dbId || (selectedVariantId === 'udang' ? 1 : selectedVariantId === 'bawang' ? 2 : selectedVariantId === 'cumi' ? 3 : 4);
@@ -243,9 +257,9 @@ export default function DataStok() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Memeriksa akses Owner</h1>
-          <p className="login-subtitle">Memvalidasi sesi login melalui backend...</p>
+          <p className="login-subtitle">Memuat halaman...</p>
         </div>
       </div>
     );
@@ -254,72 +268,7 @@ export default function DataStok() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Kiri Sesuai Figma */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Logo Brand Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Daftar Menu Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div className="sidebar-item active">
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/biaya')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Menu Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Persediaan Stok */}
       <main className="admin-main">
@@ -345,6 +294,14 @@ export default function DataStok() {
             >
               <Plus size={16} />
               <span>Catat mutasi</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn-atur-minimum"
+              onClick={() => navigate('/admin/stok/riwayat')}
+            >
+              Riwayat mutasi
             </button>
 
             <button
@@ -450,7 +407,7 @@ export default function DataStok() {
 
         {/* Catatan Kaki Prototype */}
         <p className="stock-footnote" style={{ marginTop: '1.25rem' }}>
-          Catatan: data contoh untuk rancangan UI. Nilai aktual mengikuti API/backend PPL-04.
+          Data stok diperbarui otomatis sesuai mutasi dan pesanan masuk.
         </p>
       </main>
 
@@ -477,7 +434,12 @@ export default function DataStok() {
             </div>
 
             {/* Form Pengaturan */}
-            <form onSubmit={handleSaveMinimum}>
+            <form onSubmit={handleSaveMinimum} noValidate>
+              {modalError && (
+                <div className="modal-alert-error" style={{ marginBottom: '1rem' }}>
+                  {modalError}
+                </div>
+              )}
               <div className="modal-form-group">
                 <label className="modal-form-label">Varian rengginang</label>
                 <select
@@ -502,8 +464,10 @@ export default function DataStok() {
                   min="0"
                   className="modal-input"
                   value={inputMinimum}
-                  onChange={(e) => setInputMinimum(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setInputMinimum(e.target.value);
+                    setModalError('');
+                  }}
                 />
               </div>
 

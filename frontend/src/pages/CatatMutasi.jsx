@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, ArrowLeft, Calendar } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STOCK_KEY = 'rengginang_data_stok';
 const HISTORY_KEY = 'rengginang_riwayat_mutasi';
 
@@ -149,75 +150,7 @@ export default function CatatMutasi() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Kiri */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Logo Brand Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Form Catat Mutasi */}
       <main className="admin-main">
@@ -249,7 +182,7 @@ export default function CatatMutasi() {
               </div>
             )}
 
-            <form onSubmit={handleSimpan} className="modal-form">
+            <form onSubmit={handleSimpan} className="modal-form" noValidate>
               {/* Jenis Perubahan: 3 Pill Tombol */}
               <div className="form-group">
                 <label className="form-label">Jenis perubahan</label>
@@ -307,9 +240,8 @@ export default function CatatMutasi() {
 
               {/* Baris 2 Kolom: Jumlah & Tanggal */}
               <div
+                className="rpj-grid-2"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
                   gap: '1.25rem',
                   marginTop: '0.75rem'
                 }}
@@ -324,7 +256,6 @@ export default function CatatMutasi() {
                       value={jumlah}
                       onChange={(e) => setJumlah(Number(e.target.value))}
                       min="1"
-                      required
                     />
                     <span className="input-suffix-text">unit</span>
                   </div>
