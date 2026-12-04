@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, ChevronLeft, Search } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // Data riwayat default sesuai mockup resmi Figma Gambar 4
 const DEFAULT_HISTORY = [
@@ -52,14 +53,60 @@ const DEFAULT_HISTORY = [
 export default function RiwayatStok() {
   const navigate = useNavigate();
 
-  // Filter pencarian
+  // Filter pencarian & data dari backend
   const [keyword, setKeyword] = useState('');
   const [filterJenis, setFilterJenis] = useState('semua');
   const [filterTanggal, setFilterTanggal] = useState('semua');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [riwayatList, setRiwayatList] = useState(DEFAULT_HISTORY);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch(`${API_URL}/api/admin/stok/riwayat`, { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!isMounted || !json || !Array.isArray(json.data)) return;
+        const namaVarianMap = {
+          1: 'Rengginang Udang',
+          2: 'Rengginang Bawang',
+          3: 'Rengginang Cumi',
+          4: 'Rengginang Terasi'
+        };
+        const labelJenis = (j) => {
+          const s = String(j || '').toLowerCase();
+          if (s === 'masuk') return 'Masuk';
+          if (s === 'keluar') return 'Keluar';
+          return 'Penyesuaian';
+        };
+        const mapped = json.data.map((item) => {
+          const d = item.dibuat_pada ? new Date(item.dibuat_pada) : null;
+          const waktuStr = d && !isNaN(d.getTime())
+            ? d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) + ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+            : '-';
+          const jns = labelJenis(item.jenis_mutasi);
+          const diff = (item.stok_sesudah ?? 0) - (item.stok_sebelum ?? 0);
+          const perubahanStr = jns === 'Masuk' ? `+${item.jumlah}` : (jns === 'Keluar' ? `-${item.jumlah}` : (diff >= 0 ? `+${diff}` : `${diff}`));
+          return {
+            id: String(item.id_mutasi),
+            waktu: waktuStr,
+            produk: namaVarianMap[item.id_varian] || `Varian #${item.id_varian}`,
+            catatan: item.catatan || '-',
+            jenis: jns,
+            perubahan: perubahanStr,
+            fisikAwal: item.stok_sebelum ?? 0,
+            fisikAkhir: item.stok_sesudah ?? 0
+          };
+        });
+        setRiwayatList(mapped);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Filter data sesuai kata kunci & jenis mutasi
-  const riwayatTampil = DEFAULT_HISTORY.filter((item) => {
+  const riwayatTampil = riwayatList.filter((item) => {
     const matchKeyword =
       item.produk.toLowerCase().includes(keyword.toLowerCase()) ||
       item.catatan.toLowerCase().includes(keyword.toLowerCase());
@@ -90,71 +137,7 @@ export default function RiwayatStok() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Kiri */}
-      <aside className="admin-sidebar">
-        <div>
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Riwayat Stok */}
       <main className="admin-main">
@@ -290,13 +273,9 @@ export default function RiwayatStok() {
           </table>
         </div>
 
-        {/* Banner Penjelasan Sesuai Figma */}
         <div className="banner-history-info">
           <div className="banner-history-info-title">
-            Riwayat membantu owner menelusuri perubahan stok setiap produk.
-          </div>
-          <div className="banner-history-info-sub">
-            Semua transaksi di layar ini merupakan data contoh untuk kebutuhan desain UI/UX.
+            Riwayat membantu menelusuri perubahan stok setiap produk.
           </div>
         </div>
       </main>

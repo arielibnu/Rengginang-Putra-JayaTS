@@ -37,7 +37,7 @@ export default function CatalogPlaceholder() {
           Katalog Rengginang Putra Jaya
         </h1>
         <p style={{ fontSize: '0.975rem', color: '#66564C', lineHeight: 1.6, marginBottom: '2rem' }}>
-          Navigasi katalog produk telah terhubung secara fungsional. Fitur katalog penuh (PPL-08: Terasi, Udang, Bawang, Cumi) sedang dalam tahap pengerjaan Sprint 1 oleh rekan tim.
+          Nikmati pilihan varian rengginang khas kami: Udang, Bawang, Cumi, dan Terasi.
         </p>
 
         <div style={{ display: 'flex', justifyContent: 'center', gap: '0.875rem', flexWrap: 'wrap' }}>

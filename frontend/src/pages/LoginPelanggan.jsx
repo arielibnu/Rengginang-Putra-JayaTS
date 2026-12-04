@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/home.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export default function LoginPelanggan() {
   const navigate = useNavigate();
@@ -19,6 +19,11 @@ export default function LoginPelanggan() {
 
     if (!email.trim() || !password) {
       setError('Email dan password wajib diisi.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Format email tidak valid.');
       return;
     }
 
@@ -97,6 +102,7 @@ export default function LoginPelanggan() {
             <form
               onSubmit={handleLogin}
               className="auth-form"
+              noValidate
             >
               <div className="auth-field">
                 <label className="auth-label">
@@ -110,7 +116,6 @@ export default function LoginPelanggan() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
-                  required
                 />
               </div>
 
@@ -126,7 +131,6 @@ export default function LoginPelanggan() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  required
                 />
               </div>
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Package,
@@ -42,8 +43,9 @@ export default function LaporanEstimasiKeuntungan() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Filter Periode Sesuai Mockup Figma PPL-29
-  const [bulanTerpilih, setBulanTerpilih] = useState('November');
-  const [tahunTerpilih, setTahunTerpilih] = useState('2026');
+  // Filter Periode (default mengikuti bulan dan tahun saat ini)
+  const [bulanTerpilih, setBulanTerpilih] = useState(() => DAFTAR_BULAN[new Date().getMonth()] || 'Desember');
+  const [tahunTerpilih, setTahunTerpilih] = useState(() => String(new Date().getFullYear()));
 
   // State Data 3 Kartu Ringkasan Sesuai Desain Figma:
   // 1. Penerimaan nyata
@@ -55,7 +57,7 @@ export default function LaporanEstimasiKeuntungan() {
   const [estimasiLabaBersih, setEstimasiLabaBersih] = useState(null);
 
   // Status Laporan & Keterangan Sumber Data Sesuai Figma
-  const [statusTransaksiValid, setStatusTransaksiValid] = useState('Mengikuti backend');
+  const [statusTransaksiValid, setStatusTransaksiValid] = useState('Terverifikasi');
   const [statusSandbox, setStatusSandbox] = useState('Tidak dihitung sebagai kas nyata');
   const [statusDataBelumLengkap, setStatusDataBelumLengkap] = useState('Ditandai dan dijelaskan');
 
@@ -82,7 +84,8 @@ export default function LaporanEstimasiKeuntungan() {
         setIsAuthorized(true);
       } catch (err) {
         if (err.name !== 'AbortError') {
-          setIsAuthorized(true);
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       }
     };
@@ -104,7 +107,9 @@ export default function LaporanEstimasiKeuntungan() {
         { credentials: 'include' }
       );
 
-      if (res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        setErrorMessage('Sesi login Owner sudah berakhir. Silakan login ulang sebagai Owner.');
+      } else if (res.ok) {
         const json = await res.json();
         const data = json.data || {};
 
@@ -130,8 +135,8 @@ export default function LaporanEstimasiKeuntungan() {
             : (data.estimasi_laba_bersih ?? null)
         );
 
-        setStatusTransaksiValid('Mengikuti backend');
-        setStatusSandbox('Tidak dihitung sebagai kas nyata');
+        setStatusTransaksiValid('Terverifikasi');
+        setStatusSandbox('Dihitung sebagai pendapatan saat lunas');
         setStatusDataBelumLengkap('Ditandai dan dijelaskan');
         setIsLoading(false);
         return;
@@ -146,16 +151,16 @@ export default function LaporanEstimasiKeuntungan() {
     setModalBarangTerjual(null);
     setBiayaOperasional(null);
     setEstimasiLabaBersih(null);
-    setStatusTransaksiValid('Mengikuti backend');
+    setStatusTransaksiValid('Terverifikasi');
     setStatusSandbox('Tidak dihitung sebagai kas nyata');
     setStatusDataBelumLengkap('Ditandai dan dijelaskan');
     setIsLoading(false);
   };
 
-  // Muat data saat halaman pertama kali dibuka
+  // Muat data saat halaman pertama kali dibuka maupun saat filter bulan/tahun berubah
   useEffect(() => {
     muatLaporanEstimasiKeuntungan(bulanTerpilih, tahunTerpilih);
-  }, []);
+  }, [bulanTerpilih, tahunTerpilih]);
 
   // Handler tombol "Terapkan"
   const handleTerapkan = (e) => {
@@ -163,39 +168,82 @@ export default function LaporanEstimasiKeuntungan() {
     muatLaporanEstimasiKeuntungan(bulanTerpilih, tahunTerpilih);
   };
 
-  // Handler ekspor CSV/Excel (WBS 1.4.5.2)
+  // Handler ekspor Excel (.xls berformat tabel rapi)
   const handleExportCSV = () => {
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [
-        ['Laporan Estimasi Keuntungan Bulanan - Rengginang Putra Jaya'],
-        [`Periode: ${bulanTerpilih} ${tahunTerpilih}`],
-        [''],
-        ['Metrik', 'Nilai', 'Keterangan'],
-        ['Penerimaan Nyata', penerimaanNyata || 'Menunggu data riil', 'Total penjualan riil valid non-sandbox'],
-        ['Modal Barang Terjual (HPP)', modalBarangTerjual || 'Menunggu data riil', 'HPP rengginang terjual'],
-        ['Biaya Operasional', biayaOperasional || 'Menunggu data riil', 'Biaya operasional bulanan'],
-        ['Estimasi Laba Bersih', estimasiLabaBersih || 'Menunggu data riil', 'Rumus: Penerimaan - HPP - Biaya'],
-        [''],
-        ['Audit Sumber Data', 'Status'],
-        ['Transaksi Valid', statusTransaksiValid],
-        ['Sandbox Midtrans', statusSandbox],
-        ['Data Belum Lengkap', statusDataBelumLengkap],
-        [''],
-        ['Catatan: Transaksi sandbox dan ongkir titipan tidak dihitung ke laba bersih usaha.']
-      ]
-        .map((e) => e.map((val) => `"${val}"`).join(','))
-        .join('\n');
+    const tglCetak = new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    });
 
-    const encodedUri = encodeURI(csvContent);
+    const htmlExcel = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office"
+            xmlns:x="urn:schemas-microsoft-com:office:excel"
+            xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="utf-8" />
+        <style>
+          body { font-family: Arial, sans-serif; color: #2D231E; }
+          .title { font-size: 16pt; font-weight: bold; color: #43281C; }
+          .subtitle { font-size: 11pt; color: #554A43; margin-bottom: 12px; }
+          table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+          th { background-color: #43281C; color: #FFFFFF; font-weight: bold; padding: 10px; border: 1px solid #43281C; text-align: left; }
+          td { padding: 9px 10px; border: 1px solid #D8C7B8; }
+          .num { text-align: right; font-weight: bold; }
+          .total-row td { background-color: #FAF5EE; font-weight: bold; border-top: 2px solid #43281C; font-size: 11pt; }
+        </style>
+      </head>
+      <body>
+        <div class="title">RENGGINANG PUTRA JAYA — LAPORAN ESTIMASI KEUNTUNGAN</div>
+        <div class="subtitle">Periode: ${bulanTerpilih} ${tahunTerpilih} &nbsp;|&nbsp; Diekspor: ${tglCetak}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Komponen</th>
+              <th>Nominal</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Total Pendapatan</td>
+              <td class="num">${penerimaanNyata || 'Rp0'}</td>
+              <td>Gabungan penjualan offline toko & pesanan online lunas (non-ongkir)</td>
+            </tr>
+            <tr>
+              <td>Modal Barang Terjual (HPP)</td>
+              <td class="num">${modalBarangTerjual || 'Rp0'}</td>
+              <td>Estimasi modal pokok produksi rengginang terjual</td>
+            </tr>
+            <tr>
+              <td>Biaya Operasional</td>
+              <td class="num">${biayaOperasional || 'Rp0'}</td>
+              <td>Total pengeluaran operasional usaha pada periode ini</td>
+            </tr>
+            <tr class="total-row">
+              <td>Estimasi Laba Bersih Usaha</td>
+              <td class="num">${estimasiLabaBersih || 'Rp0'}</td>
+              <td>Total Pendapatan - HPP - Biaya Operasional</td>
+            </tr>
+          </tbody>
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob(['\uFEFF', htmlExcel], {
+      type: 'application/vnd.ms-excel;charset=utf-8;'
+    });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Estimasi_Keuntungan_${bulanTerpilih}_${tahunTerpilih}.csv`);
+    link.href = url;
+    link.download = `Laporan_Keuntungan_${bulanTerpilih}_${tahunTerpilih}.xls`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 
-    setSuccessMessage('Data laporan berhasil diekspor ke format CSV / Excel!');
+    setSuccessMessage('Laporan berhasil diekspor ke file Excel (.xls)!');
     setTimeout(() => setSuccessMessage(''), 4000);
   };
 
@@ -226,112 +274,18 @@ export default function LaporanEstimasiKeuntungan() {
   return (
     <div className="admin-layout">
       {/* SIDEBAR OWNER SESUAI FIGMA */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Logo Brand Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-badge">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Sidebar */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Package size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <ShoppingBag size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <Layers size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/modal-biaya')}
-              >
-                <DollarSign size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/pesanan')}
-              >
-                <TrendingDown size={16} />
-                <span>Pesanan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/penjualan-offline')}
-              >
-                <DollarSign size={16} />
-                <span>Penjualan Offline</span>
-              </div>
-            </li>
-            <li>
-              {/* Menu Laporan Aktif Sesuai Frame Figma */}
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/laporan/estimasi-keuntungan')}
-              >
-                <FileText size={16} />
-                <span>Laporan</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* KONTEN UTAMA: ESTIMASI KEUNTUNGAN */}
       <main className="admin-main">
         {/* Breadcrumb Sesuai Figma */}
-        <div className="admin-breadcrumb">
+        <div className="admin-breadcrumb no-print">
           Dashboard Owner / Estimasi Keuntungan
         </div>
 
         {/* Tab Navigasi Antar Laporan */}
         <div
+          className="no-print"
           style={{
             display: 'flex',
             gap: '1rem',
@@ -422,11 +376,30 @@ export default function LaporanEstimasiKeuntungan() {
           </button>
         </div>
 
+        {/* Header Khusus Mode Cetak PDF */}
+        <div className="print-only-report-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <img src="/images/logo-putra-jaya.png" alt="Logo" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+            <div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#43281C' }}>
+                RENGGINANG PUTRA JAYA
+              </div>
+              <div style={{ fontSize: '0.9rem', color: '#554A43' }}>
+                Laporan Estimasi Keuntungan Bulanan
+              </div>
+            </div>
+          </div>
+          <div style={{ textAlign: 'right', fontSize: '0.85rem', color: '#554A43' }}>
+            <div><strong>Periode:</strong> {bulanTerpilih} {tahunTerpilih}</div>
+            <div><strong>Dicetak:</strong> {new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
+          </div>
+        </div>
+
         {/* Judul & Subtitle Sesuai Figma */}
-        <div style={{ marginBottom: '2rem' }}>
+        <div className="no-print" style={{ marginBottom: '2rem' }}>
           <h1 className="admin-page-title">Estimasi Keuntungan</h1>
           <p className="admin-page-subtitle">
-            Tampilkan data berdasarkan bulan dan tahun. Simulasi dipisahkan dari transaksi nyata.
+            Menampilkan rekap transaksi resmi berdasarkan bulan dan tahun.
           </p>
         </div>
 
@@ -473,6 +446,7 @@ export default function LaporanEstimasiKeuntungan() {
 
         {/* FORM FILTER BULAN & TAHUN SESUAI FIGMA */}
         <form
+          className="no-print"
           onSubmit={handleTerapkan}
           style={{
             display: 'flex',
@@ -787,7 +761,7 @@ export default function LaporanEstimasiKeuntungan() {
               Estimasi Laba Bersih Usaha
             </div>
             <div style={{ fontSize: '0.875rem', color: '#7A6E65' }}>
-              Rumus: Penjualan Riil - Modal Barang Terjual (HPP) - Biaya Operasional (Pengecualian Ongkir & Sandbox)
+              Rumus: Total Pendapatan (Offline + Online Lunas) - Modal Barang Terjual (HPP) - Biaya Operasional
             </div>
           </div>
           <div
@@ -802,132 +776,43 @@ export default function LaporanEstimasiKeuntungan() {
           </div>
         </div>
 
-        {/* TRANSPARANSI RUMUS & INDIKATOR KELENGKAPAN DATA (WBS 1.4.5.3) */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #EFE8DF',
-            borderRadius: '12px',
-            padding: '1.25rem 1.5rem',
-            marginBottom: '2rem',
-            display: 'flex',
-            gap: '1rem',
-            alignItems: 'flex-start'
-          }}
-        >
-          <Info size={20} style={{ color: '#7A6E65', marginTop: '2px', flexShrink: 0 }} />
-          <div style={{ fontSize: '0.875rem', color: '#554A43', lineHeight: 1.6 }}>
-            <strong>Transparansi Audit Perhitungan Laba (WBS 1.4.5.1 & 1.4.5.3):</strong>
-            <ul style={{ margin: '0.35rem 0 0 1.25rem', padding: 0 }}>
-              <li><strong>Estimasi Laba Bersih</strong> = Penjualan Nyata - Modal Terjual (HPP) - Biaya Operasional.</li>
-              <li><strong>Pengecualian Transaksi Sandbox</strong>: Pembayaran Midtrans Sandbox tidak pernah diakui sebagai keuntungan riil.</li>
-              <li><strong>Pengecualian Ongkir Titipan</strong>: Ongkos kirim ekspedisi titipan langsung diteruskan ke kurir dan tidak dihitung ke laba usaha.</li>
-              <li><strong>Indikator Kelengkapan Biaya</strong>: Jika komponen biaya/modal belum tercatat lengkap di database, sistem menampilkan status <em>Menunggu data riil</em> agar terhindar dari bias keputusan.</li>
-            </ul>
-          </div>
-        </div>
-
-        {/* TABEL REKAP BULANAN SESUAI FIGMA */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #7A6E65',
-            borderRadius: '16px',
-            padding: '2rem',
-            marginBottom: '1.5rem',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.02)'
-          }}
-        >
-          <h2
-            style={{
-              fontSize: '1.25rem',
-              fontWeight: 800,
-              color: '#2D231E',
-              marginBottom: '1.5rem'
-            }}
-          >
-            Rekap bulanan
-          </h2>
-
-          {/* Tabel Sumber Data & Status */}
-          <div style={{ width: '100%' }}>
-            {/* Header Kolom */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                paddingBottom: '0.85rem',
-                borderBottom: '1px solid #EFE8DF',
-                fontSize: '0.95rem',
-                fontWeight: 700,
-                color: '#2D231E'
-              }}
-            >
-              <span>Sumber data</span>
-              <span>Status</span>
-            </div>
-
-            {/* Baris 1: Transaksi valid */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                borderBottom: '1px solid #F6F1EA',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Transaksi valid</span>
-              <span style={{ color: '#554A43' }}>{statusTransaksiValid}</span>
-            </div>
-
-            {/* Baris 2: Sandbox */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                borderBottom: '1px solid #F6F1EA',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Sandbox</span>
-              <span style={{ color: '#554A43' }}>{statusSandbox}</span>
-            </div>
-
-            {/* Baris 3: Data belum lengkap */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Data belum lengkap</span>
-              <span style={{ color: '#554A43' }}>{statusDataBelumLengkap}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* CATATAN FOOTNOTE MERAH SESUAI FIGMA */}
-        <div
-          style={{
-            fontSize: '0.875rem',
-            color: '#B91C1C',
-            marginBottom: '1.5rem'
-          }}
-        >
-          Tidak ada angka laporan yang dibuat-buat dalam desain ini.
-        </div>
-
       </main>
+
+      <style>{`
+        .print-only-report-header {
+          display: none;
+        }
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 14mm;
+          }
+          .no-print,
+          .admin-sidebar,
+          .admin-mobile-topbar,
+          .admin-sidebar-backdrop {
+            display: none !important;
+          }
+          .admin-layout {
+            display: block !important;
+            background: #FFFFFF !important;
+          }
+          .admin-main {
+            padding: 0 !important;
+            margin: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+          }
+          .print-only-report-header {
+            display: flex !important;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #43281C;
+          }
+        }
+      `}</style>
     </div>
   );
 }

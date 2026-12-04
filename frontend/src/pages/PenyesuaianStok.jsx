@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, ArrowLeft, Calendar } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STOCK_KEY = 'rengginang_data_stok';
 const HISTORY_KEY = 'rengginang_riwayat_mutasi';
 
@@ -113,71 +114,7 @@ export default function PenyesuaianStok() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Kiri */}
-      <aside className="admin-sidebar">
-        <div>
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Penyesuaian Stok */}
       <main className="admin-main">
@@ -211,7 +148,7 @@ export default function PenyesuaianStok() {
               </div>
             )}
 
-            <form onSubmit={handleSimpan} className="modal-form">
+            <form onSubmit={handleSimpan} className="modal-form" noValidate>
               {/* Jenis Perubahan: 3 Pill Tombol */}
               <div className="form-group">
                 <label className="form-label">Jenis perubahan</label>
@@ -258,9 +195,8 @@ export default function PenyesuaianStok() {
 
               {/* Baris 2 Kolom: Stok Fisik Akhir & Tanggal */}
               <div
+                className="rpj-grid-2"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
                   gap: '1.25rem',
                   marginTop: '0.75rem'
                 }}
@@ -275,7 +211,6 @@ export default function PenyesuaianStok() {
                       value={stokFisikAkhir}
                       onChange={(e) => setStokFisikAkhir(Number(e.target.value))}
                       min="0"
-                      required
                     />
                     <span className="input-suffix-text">unit</span>
                   </div>

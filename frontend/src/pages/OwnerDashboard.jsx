@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, ShoppingBag, Bell, X, Receipt, FileText } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STORAGE_KEY = 'rengginang_data_stok';
 
 // Data default varian & stok awal sesuai mockup resmi Figma PPL-05
@@ -99,17 +100,14 @@ export default function OwnerDashboard() {
   // ============================================================================
   // PPL-22 (WBS 1.3.3) - NOTIFIKASI PESANAN BARU UNTUK OWNER
   // ============================================================================
-  const [pesananBaru, setPesananBaru] = useState([
-    { nomor_pesanan: 'PJ-DEMO-0001', metode: 'Ambil Sendiri', status: 'Baru' },
-    { nomor_pesanan: 'PJ-DEMO-0002', metode: 'Kirim Kurir', status: 'Baru' }
-  ]);
+  const [pesananBaru, setPesananBaru] = useState([]);
   const [toastNotifikasi, setToastNotifikasi] = useState(null);
 
   // Ambil dan sinkronisasikan pesanan baru dari backend Golang (PPL-22)
   const fetchPesananBaru = async () => {
     try {
       // 0. Endpoint resmi trigger notifikasi pesanan baru (WBS 1.3.3.2)
-      const resNotif = await fetch(`${API_URL}/api/owner/notifikasi/pesanan-baru`);
+      const resNotif = await fetch(`${API_URL}/api/owner/notifikasi/pesanan-baru`, { credentials: 'include' });
       if (resNotif.ok) {
         const jsonNotif = await resNotif.json();
         if (Array.isArray(jsonNotif.daftar_pesanan) && jsonNotif.daftar_pesanan.length > 0) {
@@ -195,12 +193,13 @@ export default function OwnerDashboard() {
     }
   };
 
-  // Polling pesanan baru setiap 8 detik (Realtime polling WBS 1.3.3.3)
+  // Polling pesanan baru setiap 8 detik hanya setelah sesi Owner terverifikasi
   useEffect(() => {
+    if (!isAuthorized) return undefined;
     fetchPesananBaru();
     const interval = setInterval(fetchPesananBaru, 8000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isAuthorized]);
 
   // Validasi sesi Owner langsung melalui Backend Golang
   useEffect(() => {
@@ -282,10 +281,11 @@ export default function OwnerDashboard() {
         }
       } catch (error) {
         if (error.name !== 'AbortError' && !controller.signal.aborted) {
-          // Mode mandiri frontend jika backend offline
-          console.warn('Backend offline, masuk mode frontend mandiri:', error.message);
-          setIsAuthorized(true);
-          setErrorMessage('');
+          console.error('Gagal memverifikasi sesi Owner:', error.message);
+          localStorage.removeItem('ownerAuth');
+          setIsAuthorized(false);
+          setErrorMessage('Sesi berakhir atau server tidak merespons. Silakan login kembali.');
+          navigate('/login', { replace: true });
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -344,10 +344,10 @@ export default function OwnerDashboard() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Memeriksa akses Owner</h1>
           <p className="login-subtitle">
-            Memvalidasi sesi login melalui backend...
+            Memuat halaman...
           </p>
         </div>
       </div>
@@ -359,7 +359,7 @@ export default function OwnerDashboard() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Akses belum tersedia</h1>
           <p className="login-subtitle">
             {errorMessage || 'Sesi Owner tidak valid.'}
@@ -382,116 +382,12 @@ export default function OwnerDashboard() {
   return (
     <div className="admin-layout">
       {/* Sidebar Kiri Sesuai Figma */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Brand Logo Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div className="sidebar-item active">
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/biaya')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/pesanan')}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                  <ShoppingBag size={16} />
-                  <span>Pesanan</span>
-                </div>
-                {pesananBaru.length > 0 && (
-                  <span
-                    style={{
-                      backgroundColor: '#FDE68A',
-                      color: '#78350F',
-                      padding: '0.15rem 0.5rem',
-                      borderRadius: '9999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700
-                    }}
-                  >
-                    {pesananBaru.length} Baru
-                  </span>
-                )}
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/penjualan-offline')}
-              >
-                <Receipt size={16} />
-                <span>Penjualan Offline</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/laporan')}
-              >
-                <FileText size={16} />
-                <span>Laporan</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses logout...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar
+        activeMenu="ringkasan"
+        newOrdersCount={pesananBaru.length}
+        onLogout={handleLogout}
+        isLoggingOut={isLoggingOut}
+      />
 
       {/* Konten Utama Kanan */}
       <main className="admin-main">
@@ -582,27 +478,24 @@ export default function OwnerDashboard() {
           </div>
         )}
 
-        {/* Breadcrumb Navigasi Sesuai Figma */}
+        {/* Breadcrumb Navigasi */}
         <div className="admin-breadcrumb">
-          Dashboard Owner / Ringkasan usaha
+          Dashboard Owner / Dashboard Admin
         </div>
 
-        {/* Header Ringkasan Usaha Sesuai Figma */}
+        {/* Header Dashboard Admin */}
         <div className="admin-header">
-          <h1 className="admin-page-title">Ringkasan usaha</h1>
+          <h1 className="admin-page-title">Dashboard Admin</h1>
           <p className="admin-page-subtitle">
-            PPL-22 menambahkan notifikasi pada dashboard Owner yang sudah ada.
+            Pantau pesanan baru dan status stok varian secara langsung.
           </p>
         </div>
 
-        {/* 3 Kolom Metrik Utama & Komponen Notifikasi Pesanan Baru Sesuai Figma PPL-22 */}
+        {/* Baris 1: 3 Kolom Metrik Utama */}
         <div
+          className="rpj-grid-3"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: '1.5rem',
-            marginBottom: '2rem',
-            alignItems: 'start'
+            marginBottom: '1.5rem'
           }}
         >
           {/* Kolom 1: Varian aktif */}
@@ -617,24 +510,179 @@ export default function OwnerDashboard() {
             <div className="metric-number">{totalStokTersedia}</div>
           </div>
 
-          {/* Kolom 3: Pesanan baru & Komponen Notifikasi Pesanan Baru (PPL-22) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div className="metric-card" style={{ margin: 0, boxSizing: 'border-box' }}>
-              <div className="metric-label">Pesanan baru</div>
-              <div className="metric-number">{pesananBaru.length}</div>
+          {/* Kolom 3: Pesanan baru */}
+          <div className="metric-card" style={{ margin: 0, boxSizing: 'border-box' }}>
+            <div className="metric-label">Pesanan baru</div>
+            <div className="metric-number">{pesananBaru.length}</div>
+          </div>
+        </div>
+
+        {/* Baris 2: Grafik Donut Komposisi Stok + Notifikasi Pesanan Baru */}
+        <div
+          className="rpj-grid-sidebar"
+          style={{
+            gap: '1.5rem',
+            marginBottom: '2rem',
+            alignItems: 'stretch'
+          }}
+        >
+          {/* Kiri: Donut Chart & Progress Bar Stok per Varian */}
+          <div
+            className="admin-chart-card"
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE4D9',
+              borderRadius: '16px',
+              padding: '1.5rem 1.75rem',
+              boxShadow: '0 1px 4px rgba(67, 40, 28, 0.03)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#43281C' }}>
+                  Komposisi Stok per Varian
+                </h3>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.825rem', color: '#8E7D73' }}>
+                  Distribusi stok tersedia dan batas minimum tiap varian
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/stok')}
+                style={{
+                  backgroundColor: '#FAF5EE',
+                  color: '#43281C',
+                  border: '1px solid #E4DBD0',
+                  borderRadius: '8px',
+                  padding: '0.4rem 0.85rem',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                Kelola Stok
+              </button>
             </div>
 
-            {/* Komponen Notifikasi Pesanan Baru (PPL22_01_Notifikasi_Pesanan_Baru__KOMPONEN_NOTIFIKASI) */}
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #ECE4D9',
-                borderRadius: '16px',
-                padding: '1.5rem',
-                boxShadow: '0 1px 4px rgba(67, 40, 28, 0.03)',
-                boxSizing: 'border-box'
-              }}
-            >
+            {(() => {
+              const palette = ['#43281C', '#9C6644', '#D97706', '#B08968', '#7F5539'];
+              const total = daftarVarian.reduce((acc, item) => acc + Math.max(0, Number(item.tersedia) || 0), 0);
+              const radius = 64;
+              const circumference = 2 * Math.PI * radius;
+              let accumulated = 0;
+
+              return (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', flexWrap: 'wrap' }}>
+                  {/* SVG Donut Chart */}
+                  <div style={{ position: 'relative', width: '168px', height: '168px', flexShrink: 0, margin: '0 auto' }}>
+                    <svg width="168" height="168" viewBox="0 0 168 168" style={{ transform: 'rotate(-90deg)' }}>
+                      <circle
+                        cx="84"
+                        cy="84"
+                        r={radius}
+                        fill="none"
+                        stroke="#F3EDE4"
+                        strokeWidth="22"
+                      />
+                      {total > 0 && daftarVarian.map((item, idx) => {
+                        const val = Math.max(0, Number(item.tersedia) || 0);
+                        if (val === 0) return null;
+                        const segLength = (val / total) * circumference;
+                        const dashOffset = -accumulated;
+                        accumulated += segLength;
+                        return (
+                          <circle
+                            key={item.id || item.nama}
+                            cx="84"
+                            cy="84"
+                            r={radius}
+                            fill="none"
+                            stroke={palette[idx % palette.length]}
+                            strokeWidth="22"
+                            strokeDasharray={`${segLength} ${circumference - segLength}`}
+                            strokeDashoffset={dashOffset}
+                            strokeLinecap="butt"
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        pointerEvents: 'none'
+                      }}
+                    >
+                      <span style={{ fontSize: '1.65rem', fontWeight: 800, color: '#43281C', lineHeight: 1.1 }}>
+                        {total}
+                      </span>
+                      <span style={{ fontSize: '0.725rem', fontWeight: 600, color: '#8E7D73', marginTop: '0.15rem' }}>
+                        Total Bungkus
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Rincian Bar per Varian */}
+                  <div style={{ flex: 1, minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                    {daftarVarian.map((item, idx) => {
+                      const val = Math.max(0, Number(item.tersedia) || 0);
+                      const minVal = Number(item.minimum) || 15;
+                      const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                      const isLow = val <= minVal;
+                      const color = palette[idx % palette.length];
+                      return (
+                        <div key={item.id || item.nama}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', marginBottom: '0.3rem' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, color: '#43281C' }}>
+                              <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: color, display: 'inline-block' }} />
+                              {item.nama}
+                            </span>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: isLow ? '#B45309' : '#5C5046' }}>
+                              {val} bks ({pct}%) {isLow ? '• Menipis' : ''}
+                            </span>
+                          </div>
+                          <div style={{ width: '100%', height: '8px', backgroundColor: '#F3EDE4', borderRadius: '9999px', overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${Math.max(4, pct)}%`,
+                                height: '100%',
+                                backgroundColor: isLow ? '#D97706' : color,
+                                borderRadius: '9999px',
+                                transition: 'width 0.35s ease'
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Kanan: Komponen Notifikasi Pesanan Baru */}
+          <div
+            className="admin-chart-card"
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE4D9',
+              borderRadius: '16px',
+              padding: '1.5rem',
+              boxShadow: '0 1px 4px rgba(67, 40, 28, 0.03)',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between'
+            }}
+          >
               {/* Header Notifikasi */}
               <div
                 style={{
@@ -718,7 +766,6 @@ export default function OwnerDashboard() {
               >
                 Lihat Pesanan
               </button>
-            </div>
           </div>
         </div>
 

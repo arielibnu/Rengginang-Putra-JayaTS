@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, CheckCircle, AlertCircle } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STORAGE_KEY = 'rengginang_owner_products';
 
 const DEFAULT_PRODUCTS = [
@@ -130,12 +131,8 @@ export default function TambahProduk() {
         }
       } catch (error) {
         if (error.name !== 'AbortError' && !controller.signal.aborted) {
-          // Dev mode fallback
-          if (localStorage.getItem('ownerAuth') === 'true') {
-            setIsAuthorized(true);
-          } else {
-            setIsAuthorized(true); // Izinkan tampil untuk evaluasi frontend
-          }
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -222,7 +219,7 @@ export default function TambahProduk() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Memuat form tambah produk</h1>
           <p className="login-subtitle">Memvalidasi akses Owner...</p>
         </div>
@@ -245,75 +242,7 @@ export default function TambahProduk() {
       )}
 
       {/* Sidebar Kiri Sesuai Gambar Mockup */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Brand Logo */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses logout...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Kanan Sesuai Mockup Gambar Terbaru */}
       <main className="admin-main">

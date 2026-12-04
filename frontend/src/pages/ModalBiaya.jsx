@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, Plus, X } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const STORAGE_MODAL_KEY = 'rengginang_modal_varian';
 const STORAGE_EXPENSE_KEY = 'rengginang_pengeluaran_usaha';
 
@@ -106,6 +107,12 @@ export default function ModalBiaya() {
     e.preventDefault();
     setErrorModal('');
 
+    const hargaModalNum = Number(inputHargaModal);
+    if (String(inputHargaModal).trim() === '' || isNaN(hargaModalNum) || hargaModalNum <= 0) {
+      setErrorModal('Harga modal per kemasan wajib diisi dan lebih dari Rp0.');
+      return;
+    }
+
     const varianMapId = {
       udang: 1,
       bawang: 2,
@@ -149,6 +156,20 @@ export default function ModalBiaya() {
   const handleSimpanPengeluaran = async (e) => {
     e.preventDefault();
     setErrorPengeluaran('');
+
+    if (!inputTanggalPengeluaran.trim()) {
+      setErrorPengeluaran('Tanggal pengeluaran wajib diisi.');
+      return;
+    }
+    if (!inputKategori.trim()) {
+      setErrorPengeluaran('Kategori pengeluaran wajib diisi.');
+      return;
+    }
+    const nominalNum = Number(inputNominal);
+    if (String(inputNominal).trim() === '' || isNaN(nominalNum) || nominalNum <= 0) {
+      setErrorPengeluaran('Nominal pengeluaran wajib diisi dan lebih dari Rp0.');
+      return;
+    }
 
     const itemBaru = {
       id: Date.now().toString(),
@@ -230,68 +251,7 @@ export default function ModalBiaya() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Kiri */}
-      <aside className="admin-sidebar">
-        <div>
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div className="sidebar-item active">
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama: Modal & Biaya (Gambar 1 Figma) */}
       <main className="admin-main">
@@ -321,9 +281,8 @@ export default function ModalBiaya() {
 
         {/* 2 Kartu Metrik Sesuai Figma */}
         <div
+          className="rpj-grid-2"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, 1fr)',
             gap: '1.5rem',
             marginBottom: '2rem'
           }}
@@ -392,7 +351,7 @@ export default function ModalBiaya() {
           </h2>
           {pengeluaranList.length === 0 ? (
             <p style={{ fontSize: '0.875rem', color: '#8E7D73' }}>
-              Belum ada data pengeluaran yang ditampilkan dalam mockup.
+              Belum ada data pengeluaran yang tercatat.
             </p>
           ) : (
             <div className="stock-table-card" style={{ marginTop: '1rem', padding: '1rem 1.5rem' }}>
@@ -432,7 +391,7 @@ export default function ModalBiaya() {
             {/* Header Modal */}
             <div className="modal-header" style={{ marginBottom: '1.25rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <div className="modal-pj-badge">PJ</div>
+                <div className="modal-pj-badge"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
                 <div>
                   <h3 className="modal-title" style={{ fontSize: '1.25rem', lineHeight: 1.2 }}>
                     Ubah Modal per Varian
@@ -452,7 +411,23 @@ export default function ModalBiaya() {
               </button>
             </div>
 
-            <form onSubmit={handleSimpanModal} className="modal-form">
+            <form onSubmit={handleSimpanModal} className="modal-form" noValidate>
+              {errorModal && (
+                <div
+                  style={{
+                    padding: '0.75rem 1rem',
+                    backgroundColor: '#FDECEA',
+                    color: '#D32F2F',
+                    borderRadius: '8px',
+                    fontSize: '0.85rem',
+                    lineHeight: '1.4',
+                    marginBottom: '0.75rem',
+                    border: '1px solid #FFCDD2'
+                  }}
+                >
+                  {errorModal}
+                </div>
+              )}
               {/* Varian Rengginang */}
               <div className="form-group">
                 <label className="form-label">Varian rengginang</label>
@@ -478,8 +453,10 @@ export default function ModalBiaya() {
                   className="form-input"
                   placeholder="Masukkan nominal modal"
                   value={inputHargaModal}
-                  onChange={(e) => setInputHargaModal(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setInputHargaModal(e.target.value);
+                    setErrorModal('');
+                  }}
                 />
               </div>
 
@@ -551,7 +528,7 @@ export default function ModalBiaya() {
             {/* Header Modal */}
             <div className="modal-header" style={{ marginBottom: '1.25rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <div className="modal-pj-badge">PJ</div>
+                <div className="modal-pj-badge"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
                 <div>
                   <h3 className="modal-title" style={{ fontSize: '1.25rem', lineHeight: 1.2 }}>
                     Tambah Pengeluaran
@@ -571,7 +548,7 @@ export default function ModalBiaya() {
               </button>
             </div>
 
-            <form onSubmit={handleSimpanPengeluaran} className="modal-form">
+            <form onSubmit={handleSimpanPengeluaran} className="modal-form" noValidate>
               {errorPengeluaran && (
                 <div
                   style={{
@@ -598,7 +575,6 @@ export default function ModalBiaya() {
                   placeholder="DD / MM / YYYY"
                   value={inputTanggalPengeluaran}
                   onChange={(e) => setInputTanggalPengeluaran(e.target.value)}
-                  required
                 />
               </div>
 
@@ -611,7 +587,6 @@ export default function ModalBiaya() {
                   placeholder="Pilih kategori operasional"
                   value={inputKategori}
                   onChange={(e) => setInputKategori(e.target.value)}
-                  required
                 />
               </div>
 
@@ -624,7 +599,6 @@ export default function ModalBiaya() {
                   placeholder="Masukkan nominal"
                   value={inputNominal}
                   onChange={(e) => setInputNominal(e.target.value)}
-                  required
                 />
               </div>
 

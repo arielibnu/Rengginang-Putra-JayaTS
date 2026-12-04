@@ -1,15 +1,17 @@
 
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, ShoppingCart } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export default function Navbar({ onOpenContact }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [customerName, setCustomerName] = useState('');
   const location = useLocation();
+  const navigate = useNavigate();
 
   const closeMenu = () => setIsMobileOpen(false);
 
@@ -29,7 +31,14 @@ export default function Navbar({ onOpenContact }) {
         );
 
         if (!controller.signal.aborted) {
-          setIsLoggedIn(response.ok);
+          if (response.ok) {
+            const data = await response.json();
+            setIsLoggedIn(true);
+            setCustomerName(data?.pelanggan?.nama || '');
+          } else {
+            setIsLoggedIn(false);
+            setCustomerName('');
+          }
         }
       } catch (error) {
         if (
@@ -37,6 +46,7 @@ export default function Navbar({ onOpenContact }) {
           !controller.signal.aborted
         ) {
           setIsLoggedIn(false);
+          setCustomerName('');
         }
       }
     };
@@ -57,11 +67,23 @@ export default function Navbar({ onOpenContact }) {
     };
   }, [location.pathname]);
 
+  const isAboutActive =
+    location.pathname === '/' &&
+    (location.hash === '#tentang' || location.state?.scrollTo === 'tentang');
+
+  const scrollToTop = () => {
+    closeMenu();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const scrollToAbout = () => {
     closeMenu();
+    navigate('/#tentang', {
+      state: { scrollTo: 'tentang' },
+      replace: location.pathname === '/'
+    });
 
     const el = document.getElementById('tentang');
-
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
@@ -79,9 +101,11 @@ export default function Navbar({ onOpenContact }) {
         <Link
           to="/"
           className="navbar-brand"
-          onClick={closeMenu}
+          onClick={scrollToTop}
         >
-          <span className="brand-icon">PJ</span>
+          <span className="brand-icon">
+            <img src="/images/logo-putra-jaya.png" alt="Logo Rengginang Putra Jaya" className="brand-logo-img" />
+          </span>
           <span>{BUSINESS_CONFIG.name}</span>
         </Link>
 
@@ -92,8 +116,9 @@ export default function Navbar({ onOpenContact }) {
               <Link
                 to="/"
                 className={`navbar-link ${
-                  location.pathname === '/' ? 'active' : ''
+                  location.pathname === '/' && !isAboutActive ? 'active' : ''
                 }`}
+                onClick={scrollToTop}
               >
                 Beranda
               </Link>
@@ -107,6 +132,7 @@ export default function Navbar({ onOpenContact }) {
                     ? 'active'
                     : ''
                 }`}
+                onClick={scrollToTop}
               >
                 Produk
               </Link>
@@ -115,7 +141,7 @@ export default function Navbar({ onOpenContact }) {
             <li>
               <button
                 type="button"
-                className="navbar-link"
+                className={`navbar-link ${isAboutActive ? 'active' : ''}`}
                 onClick={scrollToAbout}
               >
                 Tentang
@@ -130,6 +156,18 @@ export default function Navbar({ onOpenContact }) {
               >
                 Kontak
               </button>
+            </li>
+
+            <li>
+              <Link
+                to="/cek-pesanan"
+                className={`navbar-link ${
+                  location.pathname === '/cek-pesanan' ? 'active' : ''
+                }`}
+                onClick={scrollToTop}
+              >
+                Cek Pesanan
+              </Link>
             </li>
           </ul>
 
@@ -149,6 +187,8 @@ export default function Navbar({ onOpenContact }) {
               border: '1.5px solid #E0D5C9',
               borderRadius: '10px',
               textDecoration: 'none',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'all 0.2s ease',
               marginRight: '0.25rem'
             }}
@@ -172,7 +212,7 @@ export default function Navbar({ onOpenContact }) {
               className="btn-login-outline"
               style={(location.pathname === '/checkout' || location.pathname === '/keranjang' || location.pathname === '/cart') ? { borderRadius: '9999px', padding: '0.45rem 1.4rem' } : {}}
             >
-              Akun Saya
+              {customerName || 'Akun Saya'}
             </Link>
           ) : (
             <Link
@@ -206,23 +246,27 @@ export default function Navbar({ onOpenContact }) {
         <div className="mobile-menu-drawer">
           <Link
             to="/"
-            className="mobile-nav-item active"
-            onClick={closeMenu}
+            className={`mobile-nav-item ${
+              location.pathname === '/' && !isAboutActive ? 'active' : ''
+            }`}
+            onClick={scrollToTop}
           >
             Beranda
           </Link>
 
           <Link
             to={BUSINESS_CONFIG.routes.catalog}
-            className="mobile-nav-item"
-            onClick={closeMenu}
+            className={`mobile-nav-item ${
+              location.pathname === BUSINESS_CONFIG.routes.catalog ? 'active' : ''
+            }`}
+            onClick={scrollToTop}
           >
             Produk
           </Link>
 
           <button
             type="button"
-            className="mobile-nav-item"
+            className={`mobile-nav-item ${isAboutActive ? 'active' : ''}`}
             style={{
               textAlign: 'left',
               width: '100%'
@@ -246,6 +290,16 @@ export default function Navbar({ onOpenContact }) {
           >
             Kontak
           </button>
+
+          <Link
+            to="/cek-pesanan"
+            className={`mobile-nav-item ${
+              location.pathname === '/cek-pesanan' ? 'active' : ''
+            }`}
+            onClick={scrollToTop}
+          >
+            Cek Pesanan
+          </Link>
 
           <Link
             to="/keranjang"
@@ -276,7 +330,7 @@ export default function Navbar({ onOpenContact }) {
               }}
               onClick={closeMenu}
             >
-              Akun Saya
+              {customerName || 'Akun Saya'}
             </Link>
           ) : (
             <Link

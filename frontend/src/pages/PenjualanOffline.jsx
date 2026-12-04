@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Circle,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // Daftar varian produk resmi Rengginang Putra Jaya
 const DAFTAR_VARIAN_DEFAULT = [
@@ -55,8 +56,27 @@ export default function PenjualanOffline() {
   const [isChecking, setIsChecking] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // State data varian produk dan stok
-  const [daftarVarian, setDaftarVarian] = useState(DAFTAR_VARIAN_DEFAULT);
+  // State data varian produk dan stok (sinkron dengan localStorage & backend)
+  const [daftarVarian, setDaftarVarian] = useState(() => {
+    try {
+      const saved = localStorage.getItem('rengginang_data_stok');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return DAFTAR_VARIAN_DEFAULT.map((item) => {
+            const match = parsed.find((p) => p.id === item.id || p.dbId === item.id_varian);
+            if (match && typeof match.tersedia === 'number') {
+              return { ...item, stok_tersedia: match.tersedia };
+            }
+            return item;
+          });
+        }
+      }
+    } catch {
+      // Abaikan error parse localStorage
+    }
+    return DAFTAR_VARIAN_DEFAULT;
+  });
 
   // State formulir kasir penjualan offline (PPL-24)
   const [tanggalPenjualan, setTanggalPenjualan] = useState('20 November 2026');
@@ -149,6 +169,11 @@ export default function PenjualanOffline() {
 
     const qty = parseInt(jumlahBungkus, 10);
 
+    if (!tanggalPenjualan.trim()) {
+      setPesanError('Tanggal penjualan wajib diisi.');
+      return;
+    }
+
     // 1. Validasi jumlah pembelian > 0
     if (isNaN(qty) || qty <= 0) {
       setPesanError('Jumlah pembelian wajib lebih dari 0 bungkus.');
@@ -185,6 +210,7 @@ export default function PenjualanOffline() {
       };
 
       let nomorTransaksiBerhasil = `POS-${new Date().getTime().toString().slice(-6)}`;
+      let stokSesudahBE = null;
       const resOffline = await fetch(`${API_URL}/api/admin/penjualan-offline`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -197,6 +223,13 @@ export default function PenjualanOffline() {
         if (jsonOff?.data?.nomor_transaksi) {
           nomorTransaksiBerhasil = jsonOff.data.nomor_transaksi;
         }
+        if (typeof jsonOff?.data?.stok_sesudah === 'number') {
+          stokSesudahBE = jsonOff.data.stok_sesudah;
+        }
+      } else if (resOffline.status === 401) {
+        localStorage.removeItem('ownerAuth');
+        navigate('/login', { replace: true });
+        return;
       } else {
         // Fallback coba ke mutasi stok jika endpoint utama offline
         const resMutasi = await fetch(`${API_URL}/api/admin/stok/mutasi`, {
@@ -216,7 +249,7 @@ export default function PenjualanOffline() {
           const errorJson = await resOffline.json().catch(() => ({}));
           throw new Error(
             errorJson.pesan ||
-              'Gagal menyimpan penjualan offline ke backend. Periksa kembali stok.'
+              'Gagal menyimpan transaksi. Periksa kembali stok produk.'
           );
         }
       }
@@ -242,14 +275,32 @@ export default function PenjualanOffline() {
         `Penjualan offline [${nomorTransaksiBerhasil}] berhasil disimpan! ${qty} bungkus ${varianAktif.nama} (${formatRupiah(totalHarga)}) telah memotong stok fisik.`
       );
 
-      // Perbarui stok lokal setelah pengurangan resmi backend
+      // Perbarui stok lokal & localStorage agar sinkron dengan Dashboard & Data Stok
+      const stokBaruVarian = Math.max(0, stokTersedia - qty);
       setDaftarVarian((prev) =>
         prev.map((v) =>
           v.id === varianAktif.id
-            ? { ...v, stok_tersedia: Math.max(0, v.stok_tersedia - qty) }
+            ? { ...v, stok_tersedia: stokSesudahBE !== null && stokSesudahBE <= stokTersedia ? stokSesudahBE : stokBaruVarian }
             : v
         )
       );
+
+      try {
+        const savedStok = JSON.parse(localStorage.getItem('rengginang_data_stok') || '[]');
+        if (Array.isArray(savedStok) && savedStok.length > 0) {
+          const updatedCache = savedStok.map((item) => {
+            if (item.id === varianAktif.id || item.dbId === varianAktif.id_varian) {
+              const nextFisik = Math.max(0, Number(item.fisik ?? stokTersedia) - qty);
+              const nextTersedia = Math.max(0, Number(item.tersedia ?? stokTersedia) - qty);
+              return { ...item, fisik: nextFisik, tersedia: nextTersedia };
+            }
+            return item;
+          });
+          localStorage.setItem('rengginang_data_stok', JSON.stringify(updatedCache));
+        }
+      } catch {
+        // Abaikan error localStorage
+      }
 
       // Reset jumlah kembali ke 1
       setJumlahBungkus(1);
@@ -282,100 +333,7 @@ export default function PenjualanOffline() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Owner Sesuai Figma */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Brand Logo Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/biaya')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/pesanan')}
-              >
-                <ShoppingBag size={16} />
-                <span>Pesanan</span>
-              </div>
-            </li>
-            <li>
-              {/* Menu Penjualan Offline Aktif Sesuai Figma PPL-24 */}
-              <div className="sidebar-item active">
-                <Store size={16} />
-                <span>Penjualan Offline</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/laporan')}
-              >
-                <FileText size={16} />
-                <span>Laporan</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-          >
-            {isLoggingOut ? 'Memproses logout...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama Halaman Penjualan Offline */}
       <main className="admin-main">
@@ -388,7 +346,7 @@ export default function PenjualanOffline() {
         <div className="admin-header" style={{ marginBottom: '2rem' }}>
           <h1 className="admin-page-title">Penjualan Offline</h1>
           <p className="admin-page-subtitle">
-            PPL-24: kasir toko, bukan pesanan website.
+            Pencatatan transaksi langsung di toko.
           </p>
         </div>
 
@@ -449,14 +407,7 @@ export default function PenjualanOffline() {
         )}
 
         {/* Grid 2 Kolom: Formulir Kasir (Kiri) dan Aturan Data (Kanan) Sesuai Figma */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1.8fr) minmax(280px, 1fr)',
-            gap: '2rem',
-            alignItems: 'start'
-          }}
-        >
+        <div className="rpj-grid-sidebar" style={{ gap: '2rem' }}>
           {/* Kolom Kiri: Formulir Kasir Offline */}
           <div
             style={{
@@ -467,7 +418,7 @@ export default function PenjualanOffline() {
               boxShadow: '0 1px 4px rgba(67, 40, 28, 0.03)'
             }}
           >
-            <form onSubmit={handleSimpanPenjualan}>
+            <form onSubmit={handleSimpanPenjualan} noValidate>
               {/* Field 1: Tanggal Penjualan */}
               <div className="form-group" style={{ marginBottom: '1.5rem' }}>
                 <label
@@ -487,7 +438,6 @@ export default function PenjualanOffline() {
                   value={tanggalPenjualan}
                   onChange={(e) => setTanggalPenjualan(e.target.value)}
                   placeholder="Contoh: 20 November 2026"
-                  required
                   style={{
                     padding: '0.85rem 1.15rem',
                     fontSize: '0.95rem',
@@ -571,7 +521,6 @@ export default function PenjualanOffline() {
                     setPesanError('');
                   }}
                   placeholder="2"
-                  required
                   style={{
                     padding: '0.85rem 1.15rem',
                     fontSize: '0.95rem',

@@ -34,7 +34,7 @@ export default function LoginInfoModal({ isOpen, onClose }) {
             Akses Masuk Akun
           </h3>
           <p style={{ fontSize: '0.9rem', color: '#66564C' }}>
-            Fitur Login Owner & Pelanggan (PPL-01 & PPL-02)
+            Informasi Login Owner & Pelanggan
           </p>
         </div>
 
@@ -47,7 +47,7 @@ export default function LoginInfoModal({ isOpen, onClose }) {
           color: '#66564C',
           lineHeight: 1.55
         }}>
-          Fitur autentikasi dan akun pelanggan sedang dalam tahap pengerjaan Sprint 1 oleh anggota tim. Pengunjung dapat langsung menikmati katalog produk tanpa perlu menginstal aplikasi atau membuat akun.
+          Anda dapat langsung menjelajahi katalog produk dan melakukan pemesanan tanpa perlu membuat akun terlebih dahulu.
         </div>
 
         <button 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   Circle,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // Data fallback demo sesuai mockup Figma PPL23_02_Modal_Ubah_Status__OVERLAY
 const DEMO_STATUS_LOOKUP = {
@@ -82,7 +83,8 @@ export default function UbahStatusPesanan() {
         setIsAuthorized(true);
       } catch (err) {
         if (err.name !== 'AbortError') {
-          setIsAuthorized(true);
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       }
     };
@@ -134,11 +136,7 @@ export default function UbahStatusPesanan() {
       }
 
       if (isMounted) {
-        const demo = DEMO_STATUS_LOOKUP[targetId] || DEMO_STATUS_LOOKUP['PJ-DEMO-0002'];
-        setNomorPesanan(demo.nomor_pesanan);
-        setStatusPembayaran(demo.status_pembayaran);
-        setStatusPemrosesanLama(demo.status_pemrosesan);
-        setStatusPemrosesanBaru(demo.default_transisi);
+        setErrorMsg('Pesanan tidak ditemukan atau gagal dimuat dari backend.');
       }
     };
 
@@ -173,6 +171,7 @@ export default function UbahStatusPesanan() {
     try {
       const response = await fetch(`${API_URL}/api/admin/pesanan/status`, {
         method: 'PUT',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json'
         },
@@ -224,102 +223,7 @@ export default function UbahStatusPesanan() {
   return (
     <div className="admin-layout">
       {/* SIDEBAR OWNER SESUAI FIGMA */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Logo Brand Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/biaya')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-            <li>
-              {/* Menu Pesanan Aktif Sesuai Frame Figma */}
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/pesanan')}
-              >
-                <ShoppingBag size={16} />
-                <span>Pesanan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/penjualan-offline')}
-              >
-                <Store size={16} />
-                <span>Penjualan Offline</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/laporan')}
-              >
-                <FileText size={16} />
-                <span>Laporan</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* KONTEN UTAMA: UBAH STATUS PEMROSESAN */}
       <main className="admin-main">
@@ -343,7 +247,7 @@ export default function UbahStatusPesanan() {
         <div style={{ marginBottom: '2rem' }}>
           <h1 className="admin-page-title">Ubah Status Pemrosesan</h1>
           <p className="admin-page-subtitle">
-            PPL-23: perubahan status sesuai transisi yang diizinkan backend.
+            Pilih status pemrosesan pesanan sesuai tahap pengiriman.
           </p>
         </div>
 
@@ -556,7 +460,7 @@ export default function UbahStatusPesanan() {
                   lineHeight: 1.4
                 }}
               >
-                Stok reservasi tetap dikendalikan backend.
+                Stok produk disesuaikan otomatis oleh sistem.
               </div>
             </div>
 

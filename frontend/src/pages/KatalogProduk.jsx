@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { X, MessageSquare, MapPin, CheckCircle2, AlertCircle } from 'lucide-react';
+import { BUSINESS_CONFIG } from '../config/business';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // Data 4 varian rengginang sesuai mockup resmi Figma PPL-08, PPL-09 & PPL-10
 const DAFTAR_PRODUK = [
@@ -77,8 +78,56 @@ export default function KatalogProduk() {
   const navigate = useNavigate();
   const params = useParams();
 
+  // Daftar produk live dari backend (fallback ke DAFTAR_PRODUK jika offline)
+  const [daftarProduk, setDaftarProduk] = useState(DAFTAR_PRODUK);
+
   // State untuk produk yang sedang dilihat detailnya (null = tampilkan katalog grid)
   const [produkDipilih, setProdukDipilih] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch(`${API_URL}/api/katalog`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!isMounted || !json || !Array.isArray(json.data) || json.data.length === 0) return;
+        setDaftarProduk((prev) => {
+          const merged = [...prev];
+          json.data.forEach((be) => {
+            const kode = String(be.kode_varian || be.nama_varian || '').toLowerCase();
+            const idx = merged.findIndex(
+              (p) => p.id.toLowerCase() === kode || p.varian.toLowerCase() === String(be.nama_varian || '').toLowerCase()
+            );
+            const itemMapped = {
+              id: kode || String(be.id_varian),
+              id_varian_db: be.id_varian,
+              nama: be.nama_produk && be.nama_varian ? `${be.nama_produk} (${be.nama_varian})` : (be.nama_produk || `Rengginang ${be.nama_varian}`),
+              varian: be.nama_varian || 'Reguler',
+              berat: be.berat_format || `Berat bersih ${be.berat_gram || 450} gr`,
+              beratBersih: `${be.berat_gram || 450} gram`,
+              harga: be.harga_format || `Rp${Number(be.harga_jual || 0).toLocaleString('id-ID')}`,
+              hargaAngka: Number(be.harga_jual || 28000),
+              stok: Number(be.stok ?? 0),
+              stokText: `${be.stok ?? 0} bungkus`,
+              statusKetersediaan: Number(be.stok ?? 0) > 0 ? 'TERSEDIA' : 'STOK HABIS',
+              kategori: be.kategori || 'Rengginang tradisional',
+              deskripsi: be.deskripsi || 'Rengginang tradisional renyah dan gurih.',
+              gambar: be.gambar || '/images/products/rengginang-udang.jpg',
+              gambarDetail: be.gambar_detail || be.gambar || '/images/products/rengginang-udang-vertical.jpg'
+            };
+            if (idx >= 0) {
+              merged[idx] = { ...merged[idx], ...itemMapped, id: merged[idx].id };
+            } else {
+              merged.push(itemMapped);
+            }
+          });
+          return merged;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // State jumlah pembelian (PPL-10)
   const [jumlahBeli, setJumlahBeli] = useState(1);
@@ -102,7 +151,7 @@ export default function KatalogProduk() {
     const idDariQuery = searchParams.get('id') || params.id;
 
     if (idDariQuery) {
-      const produkCocok = DAFTAR_PRODUK.find(
+      const produkCocok = daftarProduk.find(
         (p) => p.id.toLowerCase() === idDariQuery.toLowerCase()
       );
       if (produkCocok) {
@@ -218,7 +267,7 @@ export default function KatalogProduk() {
 
   // Handler ganti varian rasa langsung pada halaman detail (Pilih Varian)
   const handleGantiVarian = (varianId) => {
-    const target = DAFTAR_PRODUK.find((p) => p.id === varianId);
+    const target = daftarProduk.find((p) => p.id === varianId);
     if (target) {
       setProdukDipilih(target);
       setJumlahBeli(target.stok > 0 ? 1 : 0);
@@ -294,6 +343,7 @@ export default function KatalogProduk() {
         const idItem = idNumerikMap[produk.id] || Date.now();
         currentItems.push({
           id: idItem,
+          id_varian: idItem,
           slug: produk.id,
           nama: produk.nama,
           varian: produk.varian,
@@ -409,7 +459,7 @@ export default function KatalogProduk() {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
                 gap: '2.5rem',
                 alignItems: 'start'
               }}
@@ -585,7 +635,7 @@ export default function KatalogProduk() {
                     Pilih varian
                   </div>
                   <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    {DAFTAR_PRODUK.map((v) => {
+                    {daftarProduk.map((v) => {
                       const isActive = v.id === produkDipilih.id;
                       return (
                         <button
@@ -956,7 +1006,7 @@ export default function KatalogProduk() {
                 marginBottom: '3rem'
               }}
             >
-              {DAFTAR_PRODUK.map((item) => (
+              {daftarProduk.map((item) => (
                 <div
                   key={item.id}
                   style={{
@@ -1232,8 +1282,8 @@ export default function KatalogProduk() {
             >
               Untuk pemesanan dan informasi ketersediaan varian rengginang, silakan hubungi kontak resmi Owner:
               <div style={{ marginTop: '0.75rem', fontWeight: 700, color: '#43281C' }}>
-                WhatsApp: +62 812-3456-7890<br />
-                Lokasi: Situbondo, Jawa Timur
+                WhatsApp: +{BUSINESS_CONFIG.whatsappNumber}<br />
+                Lokasi: {BUSINESS_CONFIG.address}
               </div>
             </div>
 
@@ -1255,7 +1305,7 @@ export default function KatalogProduk() {
                 Tutup
               </button>
               <a
-                href="https://wa.me/6281234567890"
+                href={`https://wa.me/${BUSINESS_CONFIG.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(BUSINESS_CONFIG.whatsappDefaultMessage)}`}
                 target="_blank"
                 rel="noreferrer"
                 style={{

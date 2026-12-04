@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { saveOrderToHistory } from '../utils/orderHistory';
 import { 
   QrCode, 
   CreditCard, 
@@ -15,7 +16,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export default function Pembayaran() {
   const location = useLocation();
@@ -31,7 +32,7 @@ export default function Pembayaran() {
   const [pesanan, setPesanan] = useState(null);
   const [nomorPesanan, setNomorPesanan] = useState('PJ-DEMO-0001');
   const [totalTagihan, setTotalTagihan] = useState(null);
-  const [totalTagihanDisplay, setTotalTagihanDisplay] = useState('mengikuti hasil backend');
+  const [totalTagihanDisplay, setTotalTagihanDisplay] = useState('Menghitung total...');
   
   // State status pembayaran dari backend
   const [statusPembayaran, setStatusPembayaran] = useState('menunggu_pembayaran');
@@ -40,6 +41,16 @@ export default function Pembayaran() {
   // Status integrasi gateway
   const [isGatewayTersedia, setIsGatewayTersedia] = useState(false);
   const [dataGateway, setDataGateway] = useState(null);
+
+  // Simpan nomor pesanan terakhir agar mudah dilacak lewat /cek-pesanan sesuai sesi saat ini
+  useEffect(() => {
+    if (nomorPesanan && nomorPesanan !== 'PJ-DEMO-0001') {
+      try {
+        localStorage.setItem('lastOrderNumber', nomorPesanan);
+      } catch {}
+      saveOrderToHistory(nomorPesanan);
+    }
+  }, [nomorPesanan]);
 
   // Status interaksi UI
   const [loading, setLoading] = useState(true);
@@ -89,8 +100,13 @@ export default function Pembayaran() {
               setTotalTagihanDisplay(`Rp${Number(json.data.total_pembayaran).toLocaleString('id-ID')}`);
             }
 
-            // Status pembayaran dari backend
-            if (json.data.status_pesanan === 'dibayar' || json.data.status_pesanan === 'settlement') {
+            // Status pembayaran & pembatalan dari backend
+            const stProses = String(json.data.status_pemrosesan || '').toLowerCase();
+            const stOrder = String(json.data.status_pesanan || '').toLowerCase();
+            if (stProses === 'batal' || stProses === 'dibatalkan' || stOrder === 'batal' || stOrder === 'dibatalkan') {
+              setStatusPembayaran('dibatalkan');
+              setStatusLabel('Dibatalkan');
+            } else if (stOrder === 'dibayar' || stOrder === 'settlement') {
               setStatusPembayaran('dibayar');
               setStatusLabel('Sudah dibayar');
             } else {
@@ -101,10 +117,10 @@ export default function Pembayaran() {
         } else {
           // Jika nomor PJ-DEMO-0001 atau data demo
           if (targetNomor.startsWith('PJ-DEMO')) {
-            setTotalTagihanDisplay('mengikuti hasil backend');
+            setTotalTagihanDisplay('Menghitung total...');
             setStatusLabel('Menunggu bayar');
           } else {
-            setErrorPesanan('Pesanan tidak ditemukan di database backend.');
+            setErrorPesanan('Pesanan tidak ditemukan.');
           }
         }
 
@@ -114,10 +130,10 @@ export default function Pembayaran() {
         console.warn('Backend pesanan offline atau belum dapat diakses:', err);
         // Fallback demo sesuai mockup Figma
         if (targetNomor.startsWith('PJ-DEMO')) {
-          setTotalTagihanDisplay('mengikuti hasil backend');
+          setTotalTagihanDisplay('Menghitung total...');
           setStatusLabel('Menunggu bayar');
         } else {
-          setErrorPesanan('Gagal terhubung ke backend Golang. Pastikan server aktif di port 8080.');
+          setErrorPesanan('Gagal terhubung ke server. Silakan coba lagi.');
         }
       } finally {
         setLoading(false);
@@ -200,39 +216,6 @@ export default function Pembayaran() {
     }
   };
 
-  // Handler simulasi bayar sukses (Midtrans Sandbox - WBS 1.3.1.4)
-  const handleSimulasiBayar = async () => {
-    setIsCheckingStatus(true);
-    setNotifikasiStatus('Mengirim konfirmasi pembayaran ke backend Midtrans...');
-
-    try {
-      const res = await fetch(`${API_URL}/api/pembayaran/simulasi-bayar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nomor_pesanan: nomorPesanan,
-          status_transaksi: 'settlement'
-        })
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        setStatusPembayaran('dibayar');
-        setStatusLabel('Sudah dibayar');
-        setNotifikasiStatus('✅ Pembayaran Berhasil! Database pesanan telah disinkronkan menjadi "dibayar".');
-        if (json.data) {
-          setDataGateway(json.data);
-        }
-      } else {
-        setNotifikasiStatus('Gagal mengirim simulasi pembayaran.');
-      }
-    } catch {
-      setNotifikasiStatus('Gagal terhubung ke backend simulasi.');
-    } finally {
-      setIsCheckingStatus(false);
-    }
-  };
-
   // Handler tombol "Cek Status Pembayaran" (Mengikuti hasil verifikasi backend/gateway - Ketentuan 9)
   const handleCekStatus = async () => {
     setIsCheckingStatus(true);
@@ -244,11 +227,19 @@ export default function Pembayaran() {
       if (res.ok) {
         const json = await res.json();
         if (json.data) {
-          const statusOrder = json.data.status_pesanan || '';
+          const stProses = String(json.data.status_pemrosesan || '').toLowerCase();
+          const statusOrder = String(json.data.status_pesanan || '').toLowerCase();
+          if (stProses === 'batal' || stProses === 'dibatalkan' || statusOrder === 'batal' || statusOrder === 'dibatalkan') {
+            setStatusPembayaran('dibatalkan');
+            setStatusLabel('Dibatalkan');
+            setNotifikasiStatus('Pesanan ini telah dibatalkan dan tidak dapat dibayar.');
+            setIsCheckingStatus(false);
+            return;
+          }
           if (statusOrder === 'dibayar' || statusOrder === 'settlement') {
             setStatusPembayaran('dibayar');
             setStatusLabel('Sudah dibayar');
-            setNotifikasiStatus('Pembayaran berhasil diverifikasi oleh backend!');
+            setNotifikasiStatus('Pembayaran berhasil diverifikasi!');
             setIsCheckingStatus(false);
             return;
           }
@@ -273,7 +264,7 @@ export default function Pembayaran() {
       setStatusLabel('Menunggu bayar');
       setNotifikasiStatus('Status saat ini: Menunggu konfirmasi pembayaran dari payment gateway.');
     } catch {
-      setNotifikasiStatus('Belum menerima verifikasi pembayaran dari backend.');
+      setNotifikasiStatus('Belum menerima konfirmasi pembayaran. Silakan coba beberapa saat lagi.');
     } finally {
       setIsCheckingStatus(false);
     }
@@ -311,8 +302,8 @@ export default function Pembayaran() {
             }}
           >
             {metode === 'qris'
-              ? 'Pembayaran QRIS (Sandbox)'
-              : 'Pembayaran Virtual Account (Sandbox)'}
+              ? 'Pembayaran QRIS'
+              : 'Pembayaran Virtual Account'}
           </h1>
 
           {/* SUBTITLE TEKS MERAH PERSIS FIGMA */}
@@ -324,7 +315,7 @@ export default function Pembayaran() {
               fontWeight: 500
             }}
           >
-            Mode sandbox. Nomor/QR pembayaran hanya boleh berasal dari gateway.
+            Silakan selesaikan pembayaran sesuai QR atau nomor Virtual Account di bawah ini.
           </p>
         </div>
 
@@ -392,20 +383,60 @@ export default function Pembayaran() {
               Coba Muat Ulang
             </button>
           </div>
+        ) : statusPembayaran === 'dibatalkan' ? (
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '16px',
+              padding: '3rem 2rem',
+              textAlign: 'center',
+              border: '1px solid #FECACA',
+              maxWidth: '620px',
+              margin: '0 auto'
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-block',
+                backgroundColor: '#FEE2E2',
+                color: '#B91C1C',
+                padding: '0.35rem 1.1rem',
+                borderRadius: '9999px',
+                fontSize: '0.85rem',
+                fontWeight: 700,
+                marginBottom: '1rem'
+              }}
+            >
+              Dibatalkan
+            </span>
+            <h2 style={{ color: '#2D231E', fontSize: '1.35rem', fontWeight: 800, marginBottom: '0.5rem' }}>
+              Pesanan Telah Dibatalkan
+            </h2>
+            <p style={{ color: '#6B5E55', marginBottom: '1.75rem', fontSize: '0.925rem' }}>
+              Pesanan <strong>{nomorPesanan}</strong> sudah dibatalkan sehingga tidak dapat melakukan pembayaran ulang.
+            </p>
+            <Link
+              to="/cek-pesanan"
+              style={{
+                display: 'inline-block',
+                backgroundColor: '#43281C',
+                color: '#FFFFFF',
+                borderRadius: '10px',
+                padding: '0.8rem 2rem',
+                fontWeight: 700,
+                textDecoration: 'none'
+              }}
+            >
+              Kembali ke Cek Pesanan
+            </Link>
+          </div>
         ) : (
           /* ======================================================================
               KONTEN UTAMA: LAYOUT 2 KOLOM SESUAI FIGMA
               Kolom Kiri: Metode Pembayaran (QRIS / VA)
               Kolom Kanan: Ringkasan Tagihan
               ====================================================================== */
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1.55fr) minmax(0, 1fr)',
-              gap: '2rem',
-              alignItems: 'start'
-            }}
-          >
+          <div className="rpj-grid-sidebar" style={{ gap: '2rem' }}>
             {/* ------------------------------------------------------------------
                 KOLOM KIRI: METODE PEMBAYARAN SESUAI FIGMA
                 ------------------------------------------------------------------ */}
@@ -431,10 +462,8 @@ export default function Pembayaran() {
 
               {/* BARIS TOMBOL METODE PEMBAYARAN & GANTI METODE SESUAI FIGMA */}
               <div
+                className="rpj-grid-2"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '1rem',
                   marginBottom: '1.75rem'
                 }}
               >
@@ -454,7 +483,7 @@ export default function Pembayaran() {
                     boxShadow: '0 2px 6px rgba(67, 40, 28, 0.12)'
                   }}
                 >
-                  {metode === 'qris' ? 'QRIS Sandbox' : 'Virtual Account'}
+                  {metode === 'qris' ? 'QRIS' : 'Virtual Account'}
                 </button>
 
                 {/* Tombol Ganti Metode (Outline Sesuai Figma) */}
@@ -601,7 +630,7 @@ export default function Pembayaran() {
                         />
                       </div>
                       <div style={{ fontSize: '0.85rem', color: '#6B5E55', fontWeight: 600, marginBottom: '0.75rem' }}>
-                        Scan kode QR menggunakan aplikasi e-wallet simulator
+                        Scan kode QR menggunakan aplikasi e-wallet atau mobile banking Anda
                       </div>
                       {dataGateway.snap_token && (
                         <div>
@@ -610,11 +639,24 @@ export default function Pembayaran() {
                             onClick={() => {
                               if (window.snap) {
                                 window.snap.pay(dataGateway.snap_token, {
-                                  onSuccess: (result) => {
+                                  onSuccess: async (result) => {
                                     console.log('Payment success:', result);
                                     setStatusPembayaran('dibayar');
                                     setStatusLabel('Sudah dibayar');
                                     setNotifikasiStatus('✅ Pembayaran Berhasil! Terverifikasi oleh Midtrans Sandbox.');
+                                    try {
+                                      await fetch(`${API_URL}/api/pembayaran/perbarui-status`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          nomor_pesanan: nomorPesanan,
+                                          transaction_id: result?.transaction_id || '',
+                                          transaction_status: result?.transaction_status || 'settlement',
+                                          fraud_status: result?.fraud_status || 'accept',
+                                          payment_type: result?.payment_type || metode
+                                        })
+                                      });
+                                    } catch {}
                                   },
                                   onPending: (result) => {
                                     console.log('Payment pending:', result);
@@ -702,11 +744,24 @@ export default function Pembayaran() {
                             onClick={() => {
                               if (window.snap) {
                                 window.snap.pay(dataGateway.snap_token, {
-                                  onSuccess: (result) => {
+                                  onSuccess: async (result) => {
                                     console.log('Payment success:', result);
                                     setStatusPembayaran('dibayar');
                                     setStatusLabel('Sudah dibayar');
                                     setNotifikasiStatus('✅ Pembayaran Berhasil! Terverifikasi oleh Midtrans Sandbox.');
+                                    try {
+                                      await fetch(`${API_URL}/api/pembayaran/perbarui-status`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          nomor_pesanan: nomorPesanan,
+                                          transaction_id: result?.transaction_id || '',
+                                          transaction_status: result?.transaction_status || 'settlement',
+                                          fraud_status: result?.fraud_status || 'accept',
+                                          payment_type: result?.payment_type || metode
+                                        })
+                                      });
+                                    } catch {}
                                   },
                                   onPending: (result) => {
                                     console.log('Payment pending:', result);
@@ -754,7 +809,7 @@ export default function Pembayaran() {
                   margin: 0
                 }}
               >
-                Ikuti instruksi simulasi dari payment gateway.
+                Ikuti instruksi pembayaran yang tertera.
               </p>
             </div>
 
@@ -893,84 +948,6 @@ export default function Pembayaran() {
                   />
                   <span>
                     {isCheckingStatus ? 'Memeriksa ke Backend...' : 'Cek Status Pembayaran'}
-                  </span>
-                </button>
-
-                {/* Tombol Buka Simulator Midtrans Sandbox (WBS 1.3.1.3 FE) */}
-                <a
-                  href={
-                    metode === 'qris'
-                      ? 'https://simulator.sandbox.midtrans.com/qris/index'
-                      : 'https://simulator.sandbox.midtrans.com/openapi/va/index'
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#FFFFFF',
-                    color: '#43281C',
-                    border: '1px solid #DCD5CB',
-                    borderRadius: '10px',
-                    padding: '0.85rem 1.25rem',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.5rem',
-                    textDecoration: 'none',
-                    boxSizing: 'border-box',
-                    transition: 'all 0.2s'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#FAF5EE';
-                    e.currentTarget.style.borderColor = '#43281C';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = '#FFFFFF';
-                    e.currentTarget.style.borderColor = '#DCD5CB';
-                  }}
-                >
-                  <ExternalLink size={16} />
-                  <span>Buka Simulator Sandbox Midtrans</span>
-                </a>
-
-                {/* Tombol Simulasi Pembayaran Sukses (WBS 1.3.1.4 Simulasi) */}
-                <button
-                  type="button"
-                  onClick={handleSimulasiBayar}
-                  disabled={isCheckingStatus || statusPembayaran === 'dibayar'}
-                  style={{
-                    width: '100%',
-                    backgroundColor: statusPembayaran === 'dibayar' ? '#15803D' : '#22C55E',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '10px',
-                    padding: '0.85rem 1.25rem',
-                    fontSize: '0.875rem',
-                    fontWeight: 700,
-                    cursor: (isCheckingStatus || statusPembayaran === 'dibayar') ? 'default' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.5rem',
-                    boxShadow: '0 2px 6px rgba(34, 197, 94, 0.25)',
-                    opacity: statusPembayaran === 'dibayar' ? 0.8 : 1,
-                    transition: 'all 0.2s'
-                  }}
-                  onMouseEnter={(e) => {
-                    if (statusPembayaran !== 'dibayar') e.currentTarget.style.backgroundColor = '#16A34A';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (statusPembayaran !== 'dibayar') e.currentTarget.style.backgroundColor = '#22C55E';
-                  }}
-                >
-                  <CheckCircle2 size={16} />
-                  <span>
-                    {statusPembayaran === 'dibayar'
-                      ? '✓ Terbayar Lunas di Gateway'
-                      : 'Simulasikan Bayar Sukses (Midtrans)'}
                   </span>
                 </button>
 

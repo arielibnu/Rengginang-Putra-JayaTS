@@ -1,73 +1,12 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import { Circle, Square, LayoutList, Diamond, ShoppingBag, Store, FileText } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
-// Data pesanan default sesuai frame Figma PPL21_01_Daftar_Pesanan_Owner__HALAMAN
-const DATA_PESANAN_FIGMA = [
-  {
-    nomor_pesanan: 'PJ-DEMO-0001',
-    kontak: 'Pelanggan A',
-    whatsapp: '0812-3456-7801',
-    metode: 'Ambil Sendiri',
-    pembayaran: 'Menunggu',
-    status: 'Baru',
-    alamat: 'Outlet Situbondo (Ambil Sendiri)',
-    kurir: 'Ambil di Toko',
-    subtotal: 56000,
-    ongkir: 0,
-    total: 56000,
-    items: 'Udang x 2',
-    tanggal: '2026-11-22'
-  },
-  {
-    nomor_pesanan: 'PJ-DEMO-0002',
-    kontak: 'Pelanggan B',
-    whatsapp: '0812-3456-7802',
-    metode: 'Kirim Kurir',
-    pembayaran: 'Dibayar',
-    status: 'Diproses',
-    alamat: 'Jl. Melati No. 45, Situbondo',
-    kurir: 'JNE REG (Tarif API)',
-    subtotal: 84000,
-    ongkir: 15000,
-    total: 99000,
-    items: 'Udang x 2 • Bawang x 1',
-    tanggal: '2026-11-22'
-  },
-  {
-    nomor_pesanan: 'PJ-DEMO-0003',
-    kontak: 'Pelanggan C',
-    whatsapp: '0812-3456-7803',
-    metode: 'Kirim Kurir',
-    pembayaran: 'Dibayar',
-    status: 'Selesai',
-    alamat: 'Jl. Mawar No. 12, Surabaya',
-    kurir: 'J&T EZ (Tarif API)',
-    subtotal: 112000,
-    ongkir: 20000,
-    total: 132000,
-    items: 'Terasi x 2 • Cumi x 2',
-    tanggal: '2026-11-21'
-  },
-  {
-    nomor_pesanan: 'PJ-DEMO-0004',
-    kontak: 'Pelanggan D',
-    whatsapp: '0812-3456-7804',
-    metode: 'Ambil Sendiri',
-    pembayaran: 'Gagal',
-    status: 'Batal',
-    alamat: 'Outlet Situbondo (Ambil Sendiri)',
-    kurir: 'Ambil di Toko',
-    subtotal: 28000,
-    ongkir: 0,
-    total: 28000,
-    items: 'Bawang x 1',
-    tanggal: '2026-11-20'
-  }
-];
+const DATA_PESANAN_FIGMA = [];
 
 export default function DaftarPesananOwner() {
   const navigate = useNavigate();
@@ -109,8 +48,8 @@ export default function DaftarPesananOwner() {
         setIsAuthorized(true);
       } catch (err) {
         if (err.name !== 'AbortError') {
-          // Fallback lokal jika backend offline
-          setIsAuthorized(true);
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -123,8 +62,9 @@ export default function DaftarPesananOwner() {
     return () => controller.abort();
   }, [navigate]);
 
-  // Muat data pesanan dari backend
+  // Muat data pesanan dari backend setelah sesi Owner terverifikasi
   useEffect(() => {
+    if (!isAuthorized) return;
     const muatPesanan = async () => {
       setIsLoading(true);
       setErrorPesan('');
@@ -169,7 +109,7 @@ export default function DaftarPesananOwner() {
                     metode: detail.tipe_checkout === 'pickup' ? 'Ambil Sendiri' : 'Kirim Kurir',
                     pembayaran: d.status_pesanan === 'dibayar' ? 'Dibayar' : 'Menunggu',
                     status: d.status_pesanan === 'dibayar' ? 'Diproses' : 'Baru',
-                    alamat: d.alamat || detail.kontak?.alamat_lengkap || 'Outlet Situbondo',
+                    alamat: d.alamat || detail.kontak?.alamat_lengkap || 'Outlet Sumenep',
                     kurir: d.kurir || detail.kurir?.nama_kurir || 'Kurir Reguler',
                     subtotal: detail.snapshot_subtotal || d.total_pembayaran || 0,
                     ongkir: detail.snapshot_ongkir || 0,
@@ -210,7 +150,7 @@ export default function DaftarPesananOwner() {
     };
 
     muatPesanan();
-  }, []);
+  }, [isAuthorized]);
 
   // Filter pencarian, status, dan rentang tanggal
   const pesananTerfilter = useMemo(() => {
@@ -291,7 +231,7 @@ export default function DaftarPesananOwner() {
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="login-logo">PJ</div>
+          <div className="login-logo"><img src="/images/logo-putra-jaya.png" alt="Logo Putra Jaya" className="brand-logo-img" /></div>
           <h1 className="login-title">Memeriksa Akses Owner</h1>
           <p className="login-subtitle">Memvalidasi izin dashboard...</p>
         </div>
@@ -302,102 +242,7 @@ export default function DaftarPesananOwner() {
   return (
     <div className="admin-layout">
       {/* Sidebar Navigasi Owner Sesuai Figma */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Logo Brand Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/biaya')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-            <li>
-              {/* Menu Pesanan Aktif Sesuai Frame PPL21_01 */}
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/pesanan')}
-              >
-                <ShoppingBag size={16} />
-                <span>Pesanan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/penjualan-offline')}
-              >
-                <Store size={16} />
-                <span>Penjualan Offline</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/laporan')}
-              >
-                <FileText size={16} />
-                <span>Laporan</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* Konten Utama: Daftar Pesanan */}
       <main className="admin-main">

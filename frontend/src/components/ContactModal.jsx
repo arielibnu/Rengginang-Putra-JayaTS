@@ -10,7 +10,7 @@ export default function ContactModal({ isOpen, onClose }) {
   );
 
   const whatsappUrl = isConfigured
-    ? `https://wa.me/${BUSINESS_CONFIG.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+    ? `https://api.whatsapp.com/send?phone=${BUSINESS_CONFIG.whatsappNumber.replace(/[^0-9]/g, '')}&text=${encodeURIComponent(
         BUSINESS_CONFIG.whatsappDefaultMessage
       )}`
     : null;

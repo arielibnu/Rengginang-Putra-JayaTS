@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AdminSidebar from '../components/AdminSidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Circle,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import '../styles/admin.css';
 
-const API_URL = 'http://localhost:8080';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 const DAFTAR_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -31,9 +32,9 @@ export default function LaporanStokAkhir() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Filter Periode Sesuai Mockup Figma PPL26_01_Laporan_Stok_Akhir__TAB
-  const [bulanTerpilih, setBulanTerpilih] = useState('November');
-  const [tahunTerpilih, setTahunTerpilih] = useState('2026');
+  // Filter Periode (default mengikuti bulan dan tahun saat ini)
+  const [bulanTerpilih, setBulanTerpilih] = useState(() => DAFTAR_BULAN[new Date().getMonth()] || 'Desember');
+  const [tahunTerpilih, setTahunTerpilih] = useState(() => String(new Date().getFullYear()));
 
   // State Data Ringkasan Stok
   const [stokFisik, setStokFisik] = useState(null);
@@ -41,8 +42,8 @@ export default function LaporanStokAkhir() {
   const [stokTersedia, setStokTersedia] = useState(null);
 
   // Status Laporan & Keterangan Sumber Data
-  const [statusTransaksiValid, setStatusTransaksiValid] = useState('Mengikuti backend');
-  const [statusSandbox, setStatusSandbox] = useState('Tidak dihitung sebagai kas nyata');
+  const [statusTransaksiValid, setStatusTransaksiValid] = useState('Terverifikasi');
+  const [statusSandbox, setStatusSandbox] = useState('Dihitung dari transaksi lunas');
   const [statusDataBelumLengkap, setStatusDataBelumLengkap] = useState('Ditandai dan dijelaskan');
 
   // State Loading & Kebutuhan API Backend
@@ -68,7 +69,8 @@ export default function LaporanStokAkhir() {
         setIsAuthorized(true);
       } catch (err) {
         if (err.name !== 'AbortError') {
-          setIsAuthorized(true);
+          setIsAuthorized(false);
+          navigate('/login-owner', { replace: true });
         }
       }
     };
@@ -96,7 +98,7 @@ export default function LaporanStokAkhir() {
         setReservasiAktif(data.reservasi_aktif ?? null);
         setStokTersedia(data.stok_tersedia ?? (data.stok_fisik - data.reservasi_aktif));
         setApiTersedia(true);
-        setStatusTransaksiValid('Data resmi terverifikasi backend');
+        setStatusTransaksiValid('Terverifikasi');
         setIsLoading(false);
         return;
       }
@@ -110,19 +112,19 @@ export default function LaporanStokAkhir() {
     setReservasiAktif(null);
     setStokTersedia(null);
     setApiTersedia(false);
-    setStatusTransaksiValid('Mengikuti backend');
+    setStatusTransaksiValid('Terverifikasi');
     setStatusSandbox('Tidak dihitung sebagai kas nyata');
     setStatusDataBelumLengkap('Ditandai dan dijelaskan');
     setCatatanIntegrasi(
-      'Endpoint laporan riwayat penutupan stok bulanan (GET /api/admin/laporan/stok-akhir) belum diimplementasikan di backend (WBS 1.4.2.1). Sesuai ketentuan PPL-26, tidak ada angka dummy yang dibuat-buat, tampilan menampilkan tanda "—" (Menunggu data riil).'
+      'Data laporan penutupan stok bulanan belum tersedia untuk periode ini.'
     );
     setIsLoading(false);
   };
 
-  // Muat data saat halaman pertama kali dibuka
+  // Muat data saat halaman pertama kali dibuka maupun saat filter bulan/tahun berubah
   useEffect(() => {
     muatLaporanStok(bulanTerpilih, tahunTerpilih);
-  }, []);
+  }, [bulanTerpilih, tahunTerpilih]);
 
   // Handler tombol "Terapkan"
   const handleTerapkan = (e) => {
@@ -152,102 +154,7 @@ export default function LaporanStokAkhir() {
   return (
     <div className="admin-layout">
       {/* SIDEBAR OWNER SESUAI FIGMA */}
-      <aside className="admin-sidebar">
-        <div>
-          {/* Logo Brand Putra Jaya */}
-          <div className="sidebar-brand">
-            <div className="sidebar-logo">PJ</div>
-            <div>
-              <div className="sidebar-brand-name">PUTRA JAYA</div>
-              <div className="sidebar-brand-sub">Dashboard Owner</div>
-            </div>
-          </div>
-
-          {/* Menu Navigasi Admin */}
-          <ul className="sidebar-menu">
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/dashboard')}
-              >
-                <Circle size={16} />
-                <span>Ringkasan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/produk')}
-              >
-                <Square size={16} />
-                <span>Kelola Produk</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/stok')}
-              >
-                <LayoutList size={16} />
-                <span>Data Stok</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/biaya')}
-              >
-                <Diamond size={16} />
-                <span>Modal & Biaya</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/pesanan')}
-              >
-                <ShoppingBag size={16} />
-                <span>Pesanan</span>
-              </div>
-            </li>
-            <li>
-              <div
-                className="sidebar-item"
-                onClick={() => navigate('/admin/penjualan-offline')}
-              >
-                <Store size={16} />
-                <span>Penjualan Offline</span>
-              </div>
-            </li>
-            <li>
-              {/* Menu Laporan Aktif Sesuai Frame Figma PPL26_01 */}
-              <div
-                className="sidebar-item active"
-                onClick={() => navigate('/admin/laporan')}
-              >
-                <FileText size={16} />
-                <span>Laporan</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        {/* Footer Sidebar */}
-        <div className="sidebar-footer">
-          <Link to="/" className="sidebar-footer-link">
-            Buka website publik &rsaquo;
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="sidebar-footer-link"
-            style={{ color: '#A92631' }}
-          >
-            {isLoggingOut ? 'Memproses...' : 'Keluar'}
-          </button>
-        </div>
-      </aside>
+      <AdminSidebar onLogout={handleLogout} isLoggingOut={isLoggingOut} />
 
       {/* KONTEN UTAMA: LAPORAN STOK AKHIR */}
       <main className="admin-main">
@@ -352,7 +259,7 @@ export default function LaporanStokAkhir() {
         <div style={{ marginBottom: '2rem' }}>
           <h1 className="admin-page-title">Laporan Stok Akhir</h1>
           <p className="admin-page-subtitle">
-            Tampilkan data berdasarkan bulan dan tahun. Simulasi dipisahkan dari transaksi nyata.
+            Menampilkan rekap transaksi resmi berdasarkan bulan dan tahun.
           </p>
         </div>
 
@@ -590,107 +497,6 @@ export default function LaporanStokAkhir() {
               {stokTersedia !== null ? 'Stok fisik - reservasi aktif' : 'Menunggu data riil'}
             </div>
           </div>
-        </div>
-
-        {/* TABEL REKAP BULANAN SESUAI FIGMA */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #7A6E65',
-            borderRadius: '16px',
-            padding: '2rem',
-            marginBottom: '1.5rem',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.02)'
-          }}
-        >
-          {/* Judul Bagian Rekap */}
-          <h2
-            style={{
-              fontSize: '1.25rem',
-              fontWeight: 800,
-              color: '#2D231E',
-              margin: '0 0 1.5rem 0'
-            }}
-          >
-            Rekap bulanan
-          </h2>
-
-          {/* Tabel Sumber Data & Status */}
-          <div style={{ width: '100%' }}>
-            {/* Header Kolom */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                paddingBottom: '0.85rem',
-                borderBottom: '1px solid #EFE8DF',
-                fontSize: '0.95rem',
-                fontWeight: 700,
-                color: '#2D231E'
-              }}
-            >
-              <span>Sumber data</span>
-              <span>Status</span>
-            </div>
-
-            {/* Baris 1: Transaksi valid */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                borderBottom: '1px solid #F6F1EA',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Transaksi valid</span>
-              <span style={{ color: '#554A43' }}>{statusTransaksiValid}</span>
-            </div>
-
-            {/* Baris 2: Sandbox */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                borderBottom: '1px solid #F6F1EA',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Sandbox</span>
-              <span style={{ color: '#554A43' }}>{statusSandbox}</span>
-            </div>
-
-            {/* Baris 3: Data belum lengkap */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1.15rem 0',
-                fontSize: '0.925rem',
-                color: '#3B302A'
-              }}
-            >
-              <span>Data belum lengkap</span>
-              <span style={{ color: '#554A43' }}>{statusDataBelumLengkap}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* CATATAN FOOTNOTE MERAH SESUAI FIGMA */}
-        <div
-          style={{
-            fontSize: '0.875rem',
-            color: '#B91C1C',
-            marginBottom: '1.5rem'
-          }}
-        >
-          Tidak ada angka laporan yang dibuat-buat dalam desain ini.
         </div>
 
       </main>

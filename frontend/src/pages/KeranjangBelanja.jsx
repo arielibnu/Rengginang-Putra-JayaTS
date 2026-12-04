@@ -375,7 +375,7 @@ export default function KeranjangBelanja() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
               gap: '2rem',
               alignItems: 'start'
             }}
@@ -673,9 +673,6 @@ export default function KeranjangBelanja() {
                   <ArrowLeft size={16} />
                   <span>Lanjut belanja</span>
                 </Link>
-                <div style={{ fontSize: '0.75rem', color: '#8E7D73', marginTop: '0.35rem' }}>
-                  Contoh jumlah dan harga untuk kebutuhan desain UI/UX.
-                </div>
               </div>
             </div>
 
